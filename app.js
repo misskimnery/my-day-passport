@@ -1,13 +1,16 @@
 const $ = (s) => document.querySelector(s);
 const CATS = ['전체', '먹거리', '옷', '화장품', '전자기기', '생활용품'];
 const TYPES = { 먹거리: ['달콤한 연결형', '🍫'], 옷: ['포근한 연결형', '👕'], 화장품: ['반짝이는 연결형', '✨'], 전자기기: ['충전된 연결형', '🔋'], 생활용품: ['부지런한 연결형', '🧤'] };
-const SCORES = [100, 50, 0];
+// 도장 자리 (left %, top %, 회전 deg)
+const STAMP_SPOTS = [[6, 6, -12], [30, 0, 8], [54, 8, -4], [78, 2, 12], [17, 38, 6], [42, 34, -10], [66, 40, 4], [4, 72, 10], [30, 70, -6], [55, 74, 14], [80, 68, -8]];
 
-let ITEMS, MAT, Q, CERTS;
-const state = { picked: new Set(), cat: '전체', query: '', mats: [], qids: [], answers: {} };
+let ITEMS, MAT, Q, CERTS, SOURCE, MAPNAMES, WORLD;
+const state = { picked: new Set(), cat: '전체', query: '', mats: [], qids: [], vals: {}, pledges: new Set() };
 
 function show(id) {
   document.querySelectorAll('main > section').forEach((s) => (s.hidden = s.id !== id));
+  const step = +$('#' + id).dataset.step;
+  document.querySelectorAll('.steps li').forEach((li, i) => li.classList.toggle('on', i < step));
   scrollTo(0, 0);
 }
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -23,39 +26,33 @@ function renderGrid() {
     `<button aria-pressed="${state.picked.has(i.id)}" data-id="${i.id}"><span class="ic">${i.icon}</span>${i.name}</button>`).join('')
     || '<p class="muted small">찾는 물건이 없어요. 비슷한 물건을 골라 보세요.</p>';
   $('#count').textContent = `${state.picked.size}개 선택`;
-  $('#to-gather').disabled = state.picked.size === 0;
+  $('#to-link').disabled = state.picked.size === 0;
 }
 
-// 2. 원재료로 모이기
-function gather() {
+// 2. 연결: 원재료로 모이고, 지도와 이야기를 한 화면에
+function buildLink() {
   const picked = ITEMS.filter((i) => state.picked.has(i.id));
   const byMat = new Map();
   picked.forEach((i) => i.materials.forEach((m) => byMat.set(m, [...(byMat.get(m) || []), i.name])));
   state.mats = [...byMat.keys()].map((id) => MAT[id]).sort((a, b) => byMat.get(b.id).length - byMat.get(a.id).length);
-  state.byMat = byMat;
-
-  $('#gather-title').textContent = `고른 ${picked.length}개 물건이 ${state.mats.length}가지 원재료로 모였어요`;
-  $('#gather-list').innerHTML = state.mats.map((m) =>
-    `<div class="box"><h3>${m.emoji} ${m.name}</h3><div class="from">${byMat.get(m.id).join(' · ')}</div></div>`).join('');
-
   const countries = [...new Set(state.mats.flatMap((m) => m.countries))];
   state.countries = countries.length;
-  $('#world-title').textContent = `오늘 당신의 하루는 ${countries.length}개국과 연결돼 있어요`;
-  $('#world-list').textContent = countries.join(' · ');
-  drawMap(countries);
 
-  $('#story-list').innerHTML = state.mats.map((m) => `
-    <div class="box"><h3>${m.emoji} ${m.name}</h3>
-      <p>${m.story || `${m.name}은(는) 다음 나라에서 노동 위험이 보고됐어요.`}</p>
-      <p class="small"><b>위험이 보고된 국가</b>: ${m.risk}</p>
+  $('#link-sub').textContent = `물건 ${picked.length}개 → 원재료 ${state.mats.length}가지`;
+  $('#link-title').textContent = `오늘 당신의 하루는 ${countries.length}개국과 연결돼 있어요`;
+  $('#mat-list').innerHTML = state.mats.map((m) => `
+    <article class="mat">
+      <div class="mat-head"><span class="em">${m.emoji}</span>
+        <div><b>${m.name}</b><span class="from">${byMat.get(m.id).join(' · ')}</span></div></div>
+      <p>${m.story || `<b>위험이 보고된 국가</b> ${m.risk}`}</p>
       <a class="small" href="${SOURCE.url}" target="_blank" rel="noopener">출처: 미국 노동부 ILAB (2024)</a>
-    </div>`).join('');
-  buildQuiz();
-  show('s-gather');
+    </article>`).join('');
+  drawMap(countries);
+  buildCheck();
+  show('s-link');
 }
 
-// 3. 세계 지도: 정방형 투영(x = 경도+180, y = 90-위도). 지도 로드 실패 시 국가 목록만 보인다.
-let WORLD;
+// 지도: 정방형 투영(x = 경도+180, y = 90-위도). 지도를 못 불러오면 숨긴 채로 둔다.
 // 날짜변경선(경도 ±180)을 넘는 구간은 선을 끊어 지도를 가로지르는 줄이 생기지 않게 한다
 const ring = (r) => r.map(([x, y], i) =>
   (i === 0 || Math.abs(x - r[i - 1][0]) > 180 ? 'M' : 'L') + `${(x + 180).toFixed(1)},${(90 - y).toFixed(1)}`).join('');
@@ -76,89 +73,101 @@ async function drawMap(countries) {
   $('#map').hidden = false;
 }
 
-// 4. 생활 습관 체크: 원재료별 질문 묶음 최대 5개 + 공통 2개
-function buildQuiz() {
+// 3. 습관 스펙트럼(원재료별 질문 묶음 최대 5개 + 공통 2개) + 다짐
+function buildCheck() {
   state.qids = [...new Set(state.mats.map((m) => m.q))].slice(0, 5).concat(['common1', 'common2']);
-  state.answers = {};
-  $('#quiz').innerHTML = state.qids.map((id, n) => `
-    <fieldset><legend>${n + 1}. ${Q[id].text}</legend>
-      ${Q[id].options.map((o, k) => `<label><input type="radio" name="${id}" value="${k}"> ${o}</label>`).join('')}
-    </fieldset>`).join('');
-  $('#to-pledge').disabled = true;
+  state.vals = Object.fromEntries(state.qids.map((id) => [id, 50]));
+  state.pledges.clear();
+  $('#sliders').innerHTML = state.qids.map((id) => `
+    <div class="q"><b>${Q[id].text}</b>
+      <input type="range" min="0" max="100" step="25" value="50" data-q="${id}" aria-label="${Q[id].text}">
+      <div class="ends"><span>${Q[id].low}</span><span>${Q[id].high}</span></div>
+    </div>`).join('');
+  renderPledges();
 }
 
-function score() {
-  const vals = state.qids.map((id) => ({ id, v: SCORES[state.answers[id]] }));
-  const avg = Math.max(1, Math.round(vals.reduce((s, x) => s + x.v, 0) / vals.length));
-  const best = vals.reduce((a, b) => (b.v > a.v ? b : a));
-  const worst = vals.reduce((a, b) => (b.v < a.v ? b : a));
-  return { avg, best: best.id, worst: worst.id };
-}
-const grade = (s) => (s >= 85 ? '골드 여권' : s >= 60 ? '실버 여권' : s >= 30 ? '브론즈 여권' : '첫 여권');
-
-// 5. 실천 다짐: 가장 낮은 점수 영역의 원재료를 먼저
-function buildPledge() {
-  state.result = score();
-  const weakQ = state.result.worst;
-  const ordered = [...state.mats].sort((a, b) => (b.q === weakQ) - (a.q === weakQ));
-  $('#pledge-lead').textContent = `보완할 점: ${Q[weakQ].bad}. 오늘 해볼 실천을 하나 이상 골라 주세요.`;
-  $('#pledge-list').innerHTML = ordered.map((m) => {
-    const certs = m.certs.length
-      ? m.certs.map((c) => `<div class="cert"><b>${CERTS[c].name}</b> — ${CERTS[c].text}. 포장에서 이 마크를 찾아보세요. <a href="${CERTS[c].url}" target="_blank" rel="noopener">기관 사이트</a></div>`).join('')
-      : '<div class="cert">이 원재료는 아직 소비자가 확인할 마크가 드물어요. 오래 쓰기나 기업에 물어보기가 좋은 방법이에요.</div>';
-    return `<label class="box pledge ${m.q === weakQ ? 'weak' : ''}">
-      <input type="checkbox" value="${m.id}">
-      <div>${m.q === weakQ ? '<span class="tag">추천</span><br>' : ''}<b>${m.emoji} ${m.action}</b>${certs}</div>
-    </label>`;
-  }).join('');
-  $('#to-passport').disabled = true;
-  show('s-pledge');
+function result() {
+  const v = state.qids.map((id) => [id, state.vals[id]]);
+  const avg = Math.max(1, Math.round(v.reduce((s, [, x]) => s + x, 0) / v.length));
+  // 동점이면 잘한 점은 앞 문항, 보완할 점은 뒤 문항에서 골라 같은 문항이 겹치지 않게 한다
+  const best = v.reduce((a, b) => (b[1] > a[1] ? b : a));
+  const worst = v.reduce((a, b) => (b[1] <= a[1] ? b : a));
+  return { avg, best: best[0], worst: worst[0], allTop: worst[1] === 100 };
 }
 
-// 6. 결과 여권
+// 가장 낮은 습관과 이어진 원재료의 실천을 '추천'으로 앞에 둔다
+function renderPledges() {
+  const { worst, allTop } = result();
+  const ordered = [...state.mats].sort((a, b) => (b.q === worst) - (a.q === worst));
+  $('#pledge-lead').textContent = allTop ? '이미 좋은 습관이에요. 이어갈 실천을 하나 이상 골라 주세요.' : `보완하면 좋은 점: ${Q[worst].bad}. 하나 이상 골라 주세요.`;
+  $('#chips').innerHTML = ordered.map((m) =>
+    `<button class="${m.q === worst ? 'rec' : ''}" aria-pressed="${state.pledges.has(m.id)}" data-m="${m.id}">${m.emoji} ${m.action}</button>`).join('');
+  const chosen = state.mats.filter((m) => state.pledges.has(m.id));
+  const certs = [...new Set(chosen.flatMap((m) => m.certs))];
+  $('#cert-hint').innerHTML = certs.map((c) =>
+    `<div class="cert">🔎 <b>${CERTS[c].name}</b> 마크를 포장에서 찾아보세요. ${CERTS[c].text}. <a href="${CERTS[c].url}" target="_blank" rel="noopener">기관 사이트</a></div>`).join('')
+    + (chosen.some((m) => !m.certs.length) ? '<div class="cert">일부 원재료는 아직 소비자가 확인할 마크가 드물어요. 오래 쓰기와 기업에 물어보기가 좋은 방법이에요.</div>' : '');
+  $('#to-passport').disabled = state.pledges.size === 0;
+}
+
+// 4. 결과 여권
 function buildPassport() {
-  const { avg, best, worst } = state.result;
-  const pledges = [...document.querySelectorAll('#pledge-list input:checked')].map((i) => MAT[i.value].action);
+  const { avg, best, worst, allTop } = result();
+  const grade = avg >= 85 ? ['gold', 'GOLD · 골드 여권'] : avg >= 60 ? ['silver', 'SILVER · 실버 여권'] : avg >= 30 ? ['bronze', 'BRONZE · 브론즈 여권'] : ['first', 'FIRST · 첫 여권'];
   const cats = ITEMS.filter((i) => state.picked.has(i.id)).map((i) => i.cat);
-  const top = cats.sort((a, b) => cats.filter((c) => c === b).length - cats.filter((c) => c === a).length)[0];
+  const top = [...cats].sort((a, b) => cats.filter((c) => c === b).length - cats.filter((c) => c === a).length)[0];
   const [type, icon] = TYPES[top];
   const nick = $('#nick').value.trim() || '여행자';
-  const today = new Date().toLocaleDateString('ko-KR');
+  const d = new Date();
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+  const ymd = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+  const pledges = state.mats.filter((m) => state.pledges.has(m.id)).map((m) => m.action);
+  const stamps = state.mats.slice(0, STAMP_SPOTS.length).map((m, i) => {
+    const [l, t, r] = STAMP_SPOTS[i];
+    return `<span class="pp-stamp" style="left:${l}%;top:${t}%;transform:rotate(${r}deg)">${m.emoji}</span>`;
+  }).join('');
 
   $('#card').innerHTML = `
-    <div class="ticket">
-      <div class="label">BOARDING PASS · 내 하루 여권</div>
-      <div class="route"><span>내 방</span><span>✈</span><span>${state.countries}개국</span></div>
-      <div class="meta"><span>편명 SDG 12.8</span><span>${today}</span></div>
-      <div class="barcode"></div>
-    </div>
-    <div class="tear"></div>
-    <div class="info">
-      <div class="head">
-        <div class="photo">${icon}</div>
-        <div><div class="name">${esc(nick)}</div><div class="muted small">${type}</div></div>
+    <div class="pp ${grade[0]}">
+      <div class="pp-pass">
+        <div class="pp-top"><span>BOARDING PASS</span><span>MY DAY PASSPORT</span></div>
+        <div class="pp-route">
+          <div><small>FROM</small><b>ROOM</b><span>내 방</span></div>
+          <div class="pp-plane">✈</div>
+          <div><small>TO</small><b>${pad(state.countries, 3)}</b><span>개국</span></div>
+        </div>
+        <div class="pp-meta">
+          <div><small>FLIGHT</small>SDG12.8</div>
+          <div><small>GATE</small>8.7</div>
+          <div><small>DATE</small>${pad(d.getMonth() + 1)}.${pad(d.getDate())}</div>
+        </div>
       </div>
-      <div><div class="muted small">연결 지수</div><div class="score">${avg}</div><div><b>${grade(avg)}</b></div></div>
-      <dl class="kv">
-        <dt>연결 국가</dt><dd>${state.countries}개국</dd>
-        <dt>잘한 점</dt><dd>${Q[best].good}</dd>
-        <dt>보완할 점</dt><dd>${Q[worst].bad}</dd>
-        <dt>내 다짐</dt><dd>${pledges.join(' / ')}</dd>
-        <dt>발급일</dt><dd>${today}</dd>
-      </dl>
-      <div class="stamps">${state.mats.map((m) => m.emoji).join('')}</div>
+      <div class="pp-body">
+        <div class="pp-who">
+          <div class="pp-photo">${icon}</div>
+          <div><small>NAME</small><div class="pp-name">${esc(nick)}</div><div class="pp-type">${type}</div></div>
+          <div class="pp-score"><small>연결 지수</small><b>${avg}</b><span class="pp-grade">${grade[1]}</span></div>
+        </div>
+        <ul class="pp-notes">
+          <li><i>잘한 점</i><span>${Q[best].good}</span></li>
+          <li><i>보완할 점</i><span>${allTop ? '지금 습관을 주변에 나눠 주세요' : Q[worst].bad}</span></li>
+          <li><i>내 다짐</i><span><b>${pledges.join(' · ')}</b></span></li>
+        </ul>
+        <div class="pp-stamps">${stamps}</div>
+      </div>
+      <div class="pp-tear"></div>
+      <div class="pp-mrz">P&lt;MYDAY&lt;&lt;SDG12&lt;8&lt;&lt;SDG8&lt;7&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>${pad(avg, 3)}&lt;${pad(state.countries, 3)}&lt;${ymd}&lt;&lt;${pad(state.mats.length)}&lt;MATERIALS&lt;&lt;&lt;&lt;&lt;&lt;</div>
     </div>`;
   show('s-passport');
 }
 
-let SOURCE, MAPNAMES;
 async function init() {
   const [items, data] = await Promise.all(['data/items.json', 'data/materials.json'].map((u) => fetch(u).then((r) => r.json())));
   ITEMS = items;
   MAT = Object.fromEntries(data.materials.map((m) => [m.id, m]));
   Q = data.questions; CERTS = data.certs; SOURCE = data.source; MAPNAMES = data.mapNames;
   $('#src').href = SOURCE.url; $('#src').textContent = SOURCE.name;
-  renderTabs(); renderGrid();
+  renderTabs(); renderGrid(); show('s-pick');
 
   $('#tabs').onclick = (e) => { const c = e.target.dataset.cat; if (c) { state.cat = c; renderTabs(); renderGrid(); } };
   $('#search').oninput = (e) => { state.query = e.target.value; renderGrid(); };
@@ -167,24 +176,26 @@ async function init() {
     state.picked.has(id) ? state.picked.delete(id) : state.picked.add(id);
     renderGrid();
   };
-  $('#to-gather').onclick = gather;
+  $('#to-link').onclick = buildLink;
   document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => show(b.dataset.go)));
-  $('#quiz').onchange = (e) => {
-    state.answers[e.target.name] = +e.target.value;
-    $('#to-pledge').disabled = state.qids.some((id) => !(id in state.answers));
+  $('#sliders').oninput = (e) => { state.vals[e.target.dataset.q] = +e.target.value; renderPledges(); };
+  $('#chips').onclick = (e) => {
+    const id = e.target.closest('button')?.dataset.m; if (!id) return;
+    state.pledges.has(id) ? state.pledges.delete(id) : state.pledges.add(id);
+    renderPledges();
   };
-  $('#to-pledge').onclick = buildPledge;
-  $('#pledge-list').onchange = () => { $('#to-passport').disabled = !document.querySelector('#pledge-list input:checked'); };
   $('#to-passport').onclick = buildPassport;
   $('#save').onclick = async () => {
-    const canvas = await html2canvas($('#card'), { scale: 2, backgroundColor: null });
+    // html2canvas는 둥근 모서리의 그림자를 안쪽 띠로 잘못 그려서, 저장할 때만 그림자를 뺀다
+    const canvas = await html2canvas($('.pp'), { scale: 3, backgroundColor: null, onclone: (d) => (d.querySelector('.pp').style.boxShadow = 'none') });
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png'); a.download = '내-하루-여권.png'; a.click();
   };
   $('#copy').onclick = async () => {
-    try { await navigator.clipboard.writeText(location.origin + location.pathname); $('#copy').textContent = '복사했어요!'; }
-    catch { prompt('이 링크를 복사하세요', location.origin + location.pathname); }
+    const url = location.origin + location.pathname;
+    try { await navigator.clipboard.writeText(url); $('#copy').textContent = '복사했어요'; }
+    catch { prompt('이 링크를 복사하세요', url); }
   };
-  $('#restart').onclick = () => { state.picked.clear(); $('#nick').value = ''; renderGrid(); show('s-pick'); };
+  $('#restart').onclick = () => { state.picked.clear(); $('#nick').value = ''; $('#copy').textContent = '링크 복사'; renderGrid(); show('s-pick'); };
 }
 init();
