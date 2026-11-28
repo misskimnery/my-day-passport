@@ -1,11 +1,11 @@
 const $ = (s) => document.querySelector(s);
-const CATS = ['전체', '먹거리', '옷', '화장품', '전자기기', '생활용품'];
+const CATS = [['먹거리', '🍽️'], ['옷', '👕'], ['화장품', '💄'], ['전자기기', '📱'], ['생활용품', '🧺']];
 const TYPES = { 먹거리: ['달콤한 연결형', '🍫'], 옷: ['포근한 연결형', '👕'], 화장품: ['반짝이는 연결형', '✨'], 전자기기: ['충전된 연결형', '🔋'], 생활용품: ['부지런한 연결형', '🧤'] };
 const MASCOT = 'assets/mascot.png'; // 사진을 올리지 않으면 굿네이버스 마스코트
 const STAMP_MAX = 16; // 도장 칸은 8칸씩 최대 2줄
 
 let ITEMS, MAT, Q, CERTS, SOURCE, MAPNAMES, WORLD;
-const state = { picked: new Set(), cat: '전체', query: '', mats: [], qids: [], vals: {}, pledges: new Set(), photo: null };
+const state = { picked: new Set(), open: new Set(), query: '', mats: [], qids: [], vals: {}, pledges: new Set(), photo: null };
 
 function show(id, focus = true) {
   document.querySelectorAll('main > section').forEach((s) => (s.hidden = s.id !== id));
@@ -23,16 +23,29 @@ const rangeLabel = (r, v) => (v >= r.max ? r.maxLabel : `${v}${r.unit}`);
 const rangeScore = (r, v) => Math.round(((v - r.min) / (r.max - r.min)) * 100);
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// 1. 물건 고르기
-function renderTabs() {
-  $('#tabs').innerHTML = CATS.map((c) => `<button aria-pressed="${c === state.cat}" data-cat="${c}">${c}</button>`).join('');
-}
-function renderGrid() {
+// 1. 물건 고르기: 분야를 접었다 펼치는 목록. 처음엔 모두 접혀 있다.
+// 검색어가 있으면 결과가 있는 분야만 펼쳐 보여 준다.
+function renderCats() {
   const q = state.query.trim();
-  const list = ITEMS.filter((i) => (state.cat === '전체' || i.cat === state.cat) && (!q || i.name.includes(q)));
-  $('#grid').innerHTML = list.map((i) =>
-    `<button aria-pressed="${state.picked.has(i.id)}" data-id="${i.id}"><span class="ic">${i.icon}</span>${i.name}</button>`).join('')
-    || '<p class="muted small">찾는 물건이 없어요. 비슷한 물건을 골라 보세요.</p>';
+  const html = CATS.map(([cat, icon]) => {
+    const list = ITEMS.filter((i) => i.cat === cat && (!q || i.name.includes(q)));
+    if (q && !list.length) return '';
+    return `<details class="cat" data-cat="${cat}" ${q || state.open.has(cat) ? 'open' : ''}>
+      <summary><span class="cat-ic" aria-hidden="true">${icon}</span><span class="cat-name">${cat}</span><span class="cat-n" data-n="${cat}"></span></summary>
+      <div class="grid">${list.map((i) => `<button aria-pressed="false" data-id="${i.id}"><span class="ic" aria-hidden="true">${i.icon}</span>${i.name}</button>`).join('')}</div>
+    </details>`;
+  }).join('');
+  $('#cats').innerHTML = html || '<p class="muted small">찾는 물건이 없어요. 비슷한 물건을 골라 보세요.</p>';
+  syncPicked();
+}
+// 고른 상태만 바꿀 땐 목록을 다시 그리지 않는다(펼친 분야가 닫히지 않게)
+function syncPicked() {
+  document.querySelectorAll('#cats [data-id]').forEach((b) => b.setAttribute('aria-pressed', state.picked.has(b.dataset.id)));
+  CATS.forEach(([cat]) => {
+    const n = ITEMS.filter((i) => i.cat === cat && state.picked.has(i.id)).length;
+    const el = document.querySelector(`[data-n="${cat}"]`);
+    if (el) el.textContent = n ? `${n}개 선택` : '';
+  });
   $('#count').textContent = `${state.picked.size}개 선택`;
   $('#to-link').disabled = state.picked.size === 0;
 }
@@ -79,7 +92,7 @@ async function drawMap(countries) {
   const dots = countries.map((c) => MAPNAMES[c]).filter(Array.isArray)
     .map(([x, y]) => `<circle cx="${x + 180}" cy="${90 - y}" r="1.6"/>`);
   $('#map').innerHTML = shapes.join('') + dots.join('');
-  $('#map').hidden = false;
+  $('#map').removeAttribute('hidden'); // SVG는 .hidden 속성이 없어서 속성을 직접 지운다
 }
 
 // 3. 습관 체크(원재료별 질문 묶음 최대 5개 + 공통 2개) + 다짐
@@ -208,16 +221,21 @@ async function init() {
   MAT = Object.fromEntries(data.materials.map((m) => [m.id, m]));
   Q = data.questions; CERTS = data.certs; SOURCE = data.source; MAPNAMES = data.mapNames;
   $('#src').href = SOURCE.url; $('#src').textContent = SOURCE.name;
-  renderTabs(); renderGrid(); show('s-intro', false);
+  renderCats(); show('s-intro', false);
   $('#start').onclick = () => show('s-pick');
 
-  $('#tabs').onclick = (e) => { const c = e.target.dataset.cat; if (c) { state.cat = c; renderTabs(); renderGrid(); } };
-  $('#search').oninput = (e) => { state.query = e.target.value; renderGrid(); };
-  $('#grid').onclick = (e) => {
+  $('#search').oninput = (e) => { state.query = e.target.value; renderCats(); };
+  $('#cats').onclick = (e) => {
     const id = e.target.closest('button')?.dataset.id; if (!id) return;
     state.picked.has(id) ? state.picked.delete(id) : state.picked.add(id);
-    renderGrid();
+    syncPicked();
   };
+  // 사용자가 펼치고 닫은 분야를 기억(검색 중 자동으로 펼친 건 기억하지 않음)
+  $('#cats').addEventListener('toggle', (e) => {
+    if (state.query.trim()) return;
+    const c = e.target.dataset.cat;
+    e.target.open ? state.open.add(c) : state.open.delete(c);
+  }, true);
   $('#to-link').onclick = buildLink;
   document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => show(b.dataset.go)));
   $('#qs').oninput = $('#qs').onchange = (e) => {
@@ -263,6 +281,6 @@ async function init() {
     try { await navigator.clipboard.writeText(url); $('#copy').textContent = '복사했어요'; }
     catch { prompt('이 링크를 복사하세요', url); }
   };
-  $('#restart').onclick = () => { state.picked.clear(); $('#nick').value = ''; $('#copy').textContent = '링크 복사'; renderGrid(); show('s-pick'); };
+  $('#restart').onclick = () => { state.picked.clear(); $('#nick').value = ''; $('#copy').textContent = '링크 복사'; syncPicked(); show('s-pick'); };
 }
 init();

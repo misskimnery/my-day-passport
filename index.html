@@ -39,9 +39,8 @@
     <div class="ticket">
       <p>그 물건 몇 가지는 오늘 내 방에도 있을지 몰라요. 여권 들고 어디까지 이어져 있는지 가 봐요.</p>
       <div class="route" aria-hidden="true">
-        <div><small>FROM</small><b>내 방</b></div>
-        <div class="route-line"><i>✈</i></div>
-        <div><small>TO</small><b>? 개국</b></div>
+        <small>FROM</small><span></span><small class="to">TO</small>
+        <b>내 방</b><div class="route-line"><i>✈</i></div><b>N 개국</b>
       </div>
       <button id="start">여권 만들고 출발하기</button>
       <span class="note">3분이면 끝나요</span>
@@ -50,11 +49,10 @@
 
   <!-- 1. 물건 고르기 -->
   <section id="s-pick" data-step="1" hidden>
-    <h1 tabindex="-1">오늘, 무엇을 썼나요?</h1>
-    <p class="lead">쓴 물건을 다 골라 주세요. 많이 고를수록 지도가 넓어져요.</p>
+    <h1 tabindex="-1">오늘 당신은 무엇을 사용했나요?</h1>
+    <p class="lead">분야를 눌러 펼치고, 쓴 물건을 골라 주세요.</p>
     <input id="search" type="search" placeholder="물건 검색 (예: 라면)" aria-label="물건 검색">
-    <div id="tabs" class="tabs" role="group" aria-label="분야"></div>
-    <div id="grid" class="grid"></div>
+    <div id="cats" class="cats"></div>
     <div class="bar">
       <span id="count" aria-live="polite">0개 선택</span>
       <button id="to-link" disabled>연결 보기</button>

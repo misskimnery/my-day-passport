@@ -75,23 +75,27 @@ input[type=search], .nick input {
   width: 100%; padding: 12px 14px; border: var(--hair); border-radius: var(--r); font: inherit; background: var(--paper);
 }
 
-/* 1. 고르기: 짐 목록처럼 선으로 나뉜 칸 */
-.tabs { display: flex; gap: 2px; overflow-x: auto; margin: 14px -16px 0; padding: 0 16px; scrollbar-width: none; border-bottom: var(--hair); }
-.tabs button { background: none; color: var(--muted); padding: 0 12px; min-height: 44px; white-space: nowrap; font-weight: 600; border-radius: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-.tabs button[aria-pressed=true] { color: var(--ink); border-bottom-color: var(--ink); }
-.tabs button:active:not(:disabled) { transform: none; }
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; background: var(--paper); border: var(--hair); border-radius: var(--r); overflow: hidden; }
+/* 1. 고르기: 분야를 세로로 나열하고, 누르면 그 분야 물건이 펼쳐진다 */
+.cats { margin-top: 14px; background: var(--paper); border: var(--hair); border-radius: var(--r); }
+.cat + .cat { border-top: var(--hair); }
+.cat summary { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 14px; cursor: pointer; list-style: none; font-weight: 700; }
+.cat summary::-webkit-details-marker { display: none; }
+.cat summary::after { content: ""; width: 9px; height: 9px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform 180ms var(--ease-out); }
+.cat[open] summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+.cat-ic { font-size: 1.3rem; }
+.cat-n { margin-left: auto; font-size: .8rem; font-weight: 700; color: var(--accent); }
+.cat-n:empty { display: none; }
+.cat:not(:has(.cat-n:not(:empty))) summary::after { margin-left: auto; }
+/* 물건은 간격을 두고 한 칸씩 떨어진 타일로 */
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 2px 12px 14px; }
 .grid button {
-  position: relative; background: none; color: var(--ink); border-radius: 0; padding: 12px 4px 10px;
-  box-shadow: inset -1px -1px 0 var(--line);
+  position: relative; background: #faf8f9; color: var(--ink); border: var(--hair); padding: 12px 4px 10px;
   display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 600; font-size: .82rem;
 }
 .grid button .ic { font-size: 1.7rem; line-height: 1.2; }
-.grid button:nth-child(3n) { box-shadow: inset 0 -1px 0 var(--line); } /* 오른쪽 끝 칸은 바깥 테두리와 겹치지 않게 */
-.grid button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
-/* 고른 칸에는 체크 표시 */
-.grid button[aria-pressed=true]::after { content: "✓"; position: absolute; top: 6px; right: 8px; font-size: .75rem; font-weight: 800; color: var(--accent); }
-.grid > p { grid-column: 1 / -1; padding: 16px; margin: 0; }
+.grid button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.grid button[aria-pressed=true]::after { content: "✓"; position: absolute; top: 5px; right: 8px; font-size: .75rem; font-weight: 800; color: var(--accent); }
+.cats > p { padding: 16px; margin: 0; }
 .bar {
   position: fixed; left: 0; right: 0; bottom: 0; padding: 12px max(16px, calc(50% - 204px));
   background: rgba(255,255,255,.96); backdrop-filter: blur(8px); border-top: var(--hair);
@@ -181,23 +185,25 @@ input[type=search], .nick input {
 .facts div + div { padding-left: 14px; border-left: var(--hair); }
 .facts b { display: block; font-family: var(--cond); font-weight: 500; font-size: 1.6rem; line-height: 1.15; }
 .facts span { font-size: .8rem; color: var(--muted); }
-.src { margin: 12px 0 24px; font-size: .8rem; color: var(--muted); }
-.ticket { margin-top: auto; margin-bottom: 0; background: var(--gold-soft); border-radius: var(--r); position: relative; padding: 16px 16px 14px; }
+.src { margin: 12px 0 0; font-size: .8rem; color: var(--muted); }
+.ticket { margin: 20px 0 auto; /* 위(.sdgs)·아래 auto로 묶음 전체를 세로 가운데에 */ background: var(--gold-soft); border-radius: var(--r); position: relative; padding: 16px 16px 14px; }
 .ticket::before { content: ""; position: absolute; left: 12px; right: 12px; top: 0; border-top: 2px dashed var(--bg); }
 .ticket p { margin: 0 0 12px; font-size: .95rem; }
-.route { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 10px; margin-bottom: 14px; }
-.route small { display: block; font-family: var(--cond); font-size: .7rem; letter-spacing: .1em; color: var(--gold-ink); }
-.route b { font-family: var(--cond); font-size: 1.6rem; font-weight: 600; line-height: 1; }
-.route > div:last-child { text-align: right; }
-.route-line { position: relative; height: 14px; border-bottom: 2px dashed var(--gold); margin-bottom: 6px; }
-.route-line i { position: absolute; right: 0; bottom: -9px; font-style: normal; color: var(--gold-ink); }
+.route { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 12px; margin-bottom: 14px; }
+.route small { font-family: var(--cond); font-size: .7rem; letter-spacing: .1em; color: var(--gold-ink); }
+.route .to { text-align: right; }
+.route b { font-family: var(--cond); font-size: 1.6rem; font-weight: 600; line-height: 1.1; }
+/* 점선은 가운데 높이에, 비행기는 점선의 가로·세로 정중앙에 */
+.route-line { position: relative; height: 32px; }
+.route-line::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--gold); }
+.route-line i { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-style: normal; font-size: 1.6rem; line-height: 1; color: var(--gold-ink); background: var(--gold-soft); padding: 0 6px; }
 .ticket button { width: 100%; }
 .ticket .note { display: block; text-align: center; margin-top: 8px; font-size: .78rem; color: var(--gold-ink); }
 
 /* 움직임은 의미 있는 두 곳만: 출발(비행기가 점선을 따라 한 번 이동)과 여권 도장 */
 @media (prefers-reduced-motion: no-preference) {
-  .route-line i { animation: fly 1.4s var(--ease-out) .3s backwards; }
-  @keyframes fly { from { right: 100%; opacity: 0; } 30% { opacity: 1; } }
+  .route-line i { animation: fly 1.2s var(--ease-out) .3s backwards; }
+  @keyframes fly { from { translate: -60px 0; opacity: 0; } }
   .st:not(.empty) { animation: stamp 320ms var(--ease-out) backwards; }
   .st:nth-child(2) { animation-delay: 40ms; } .st:nth-child(3) { animation-delay: 70ms; }
   .st:nth-child(4) { animation-delay: 95ms; } .st:nth-child(n+5) { animation-delay: 115ms; }
@@ -239,7 +245,7 @@ input[type=search], .nick input {
 .tk-mini { padding: 5px 8px 0; font-size: .74rem; font-weight: 700; }
 .tk-bar { margin: auto 8px 8px; height: 22px; background: repeating-linear-gradient(90deg, #3b2a2f 0 2px, rgba(0,0,0,0) 2px 4px, #3b2a2f 4px 5px, rgba(0,0,0,0) 5px 7px); opacity: .75; }
 
-.pp-fold { border-top: 2px dashed rgba(255,255,255,.95); margin: 0 -12px; }
+.pp-fold { border-top: 2px dashed rgba(255,255,255,.95); margin: auto -12px 0; } /* 남는 공간은 탑승권과 여권면 사이로 */
 .pp-title { display: flex; justify-content: center; align-items: center; gap: 10px; font-family: var(--cond); font-size: 1rem; font-weight: 600; letter-spacing: .32em; color: var(--s8); margin: -2px 0 -2px; }
 .pp-title span { color: var(--s12); letter-spacing: 0; font-weight: 400; }
 
@@ -260,7 +266,7 @@ input[type=search], .nick input {
 .pp-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 6px; align-content: start; }
 
 /* 도장: 8칸 격자, 남는 칸은 빈 칸으로 */
-.pp-stamps { margin-top: auto; display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; padding: 7px; border-radius: 14px; background: var(--glass); border: 1.5px solid var(--glass-line); }
+.pp-stamps { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; padding: 7px; border-radius: 14px; background: var(--glass); border: 1.5px solid var(--glass-line); }
 .st { aspect-ratio: 1; border-radius: 10px; border: 1.5px dashed var(--s12); display: grid; place-items: center; font-size: 1rem; background: rgba(255,255,255,.7); }
 .st.empty { border-color: rgba(191,139,46,.3); background: rgba(255,255,255,.3); }
 .st.more { font-size: .8rem; font-weight: 800; color: var(--s12); }
