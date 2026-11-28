@@ -276,6 +276,17 @@ input[type=search], .nick input {
   .more { animation: fade-up 400ms var(--ease-out) 900ms backwards; }
 }
 
+/* 오늘의 원재료 */
+.today-mat { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; margin-top: 18px; padding: 12px 14px; background: var(--paper); border: var(--hair); border-radius: var(--r); }
+.today-mat .em { grid-row: span 3; width: 44px; height: 44px; border-radius: 50%; border: 1.5px dashed var(--gold); display: grid; place-items: center; font-size: 1.3rem; }
+.today-mat .tag { color: var(--gold-ink); }
+.today-mat b { font-size: .98rem; }
+.today-mat p { margin: 0; font-size: .82rem; color: var(--muted); line-height: 1.45; }
+.today-mat p.act { color: var(--accent); font-weight: 700; }
+.today-mat + .ticket { margin-top: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .today-mat { animation: fade-up 400ms var(--ease-out) 1000ms backwards; }
+}
 /* 재방문 인사 */
 .welcome p { margin: 0 0 10px; font-size: 1.05rem; font-weight: 800; color: var(--ink); }
 .welcome .row { margin: 0; }

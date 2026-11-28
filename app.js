@@ -274,6 +274,21 @@ function renderHistory() {
   renderDex();
 }
 
+// 오늘의 원재료: 날짜로 18가지 중 하나를 고른다(같은 날엔 늘 같은 원재료)
+function renderTodayMat() {
+  const all = Object.values(MAT);
+  const d = new Date(), day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+  const m = all[day % all.length];
+  // 이야기(story)를 아직 쓰지 않은 원재료는 위험이 보고된 국가로 한 줄을 대신한다
+  const line = m.story || `위험이 보고된 국가: ${m.risk}`;
+  $('#today-mat').innerHTML = `<span class="em" aria-hidden="true">${m.emoji}</span>
+    <span class="tag">Today's material</span>
+    <b>오늘의 원재료, ${m.name}</b>
+    <p>${line}</p>
+    <p class="act" style="grid-column: 2">실천: ${m.action}</p>`;
+  $('#today-mat').hidden = false;
+}
+
 // 첫 화면: 기록이 있으면 인사와 '오늘 기록하기 / 내 여권 보기'
 function renderWelcome() {
   const h = loadHistory();
@@ -433,7 +448,7 @@ async function init() {
   MAT = Object.fromEntries(data.materials.map((m) => [m.id, m]));
   Q = data.questions; CERTS = data.certs; SOURCE = data.source; MAPNAMES = data.mapNames;
   $('#src').href = SOURCE.url; $('#src').textContent = SOURCE.name;
-  renderCats(); renderWelcome(); show('s-intro', false);
+  renderCats(); renderWelcome(); renderTodayMat(); show('s-intro', false);
   $('#start').onclick = () => show('s-pick');
   $('#today-btn').onclick = goToday;
   $('#book-btn').onclick = () => { renderHistory(); show('s-history'); };
