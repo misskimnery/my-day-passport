@@ -31,7 +31,7 @@ main { max-width: 440px; margin: 0 auto; padding: 4px 16px 40px; }
 footer { max-width: 440px; margin: 0 auto; padding: 0 16px 24px; }
 body:has(#s-pick:not([hidden])) footer { padding-bottom: 96px; }
 body:has(#s-intro:not([hidden])) :is(.steps, footer) { display: none; }
-body:has(#s-history:not([hidden])) .steps { display: none; }
+body:has(:is(#s-history, #s-checkin):not([hidden])) .steps { display: none; }
 
 h1 { font-size: 1.65rem; line-height: 1.3; letter-spacing: -.03em; margin: 12px 0 6px; font-weight: 800; }
 h2 { font-size: 1.15rem; line-height: 1.4; letter-spacing: -.02em; margin: 0 0 6px; font-weight: 800; }
@@ -274,6 +274,18 @@ input[type=search], .nick input {
   .st { animation: stamp 320ms var(--ease-out) backwards; animation-delay: calc(700ms + var(--i, 0) * 60ms); }
   @keyframes stamp { from { scale: 1.4; opacity: 0; rotate: -8deg; } }
   .more { animation: fade-up 400ms var(--ease-out) 900ms backwards; }
+}
+
+/* 재방문 인사 */
+.welcome p { margin: 0 0 10px; font-size: 1.05rem; font-weight: 800; color: var(--ink); }
+.welcome .row { margin: 0; }
+/* 다짐 체크인 */
+#s-checkin { padding-top: 24px; }
+.ci-card { display: flex; gap: 14px; align-items: center; margin: 8px 0 4px; padding: 20px 16px; background: var(--paper); border: var(--hair); border-radius: var(--r); }
+.ci-em { flex: none; width: 56px; height: 56px; border-radius: 50%; border: 2px dashed var(--gold); display: grid; place-items: center; font-size: 1.6rem; }
+.ci-card p { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.45; }
+@media (prefers-reduced-motion: no-preference) {
+  .ci-card { animation: fade-up 300ms var(--ease-out); }
 }
 
 /* 내 여권 기록 */

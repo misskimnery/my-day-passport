@@ -234,13 +234,18 @@ function skipWithSaved() {
   buildPassport();
 }
 
+// 다짐 체크인 결과: 여권을 발급하기 전에 떠나도 잃지 않게 바로 저장해 둔다
+const KEPT_KEY = 'mdp-kept';
+const loadKept = () => { try { const k = JSON.parse(localStorage.getItem(KEPT_KEY)); return k?.date === ymd() ? k : null; } catch { return null; } };
+const saveKept = (k) => { try { localStorage.setItem(KEPT_KEY, JSON.stringify(k)); } catch {} };
+
 // 오늘 기록 저장(같은 날 다시 발급하면 덮어쓰되, 그날 체크인한 실천 도장은 남긴다)
 function recordToday(score) {
   const h = loadHistory(), date = ymd();
   const prev = h.find((e) => e.date === date);
   const entry = {
     date, picked: [...state.picked], mats: state.mats.map((m) => m.id), countries: state.countries,
-    score, pledges: [...state.pledges], firstTime: isFirstTime(), kept: [...new Set([...(prev?.kept || []), ...(state.kept || [])])],
+    score, pledges: [...state.pledges], firstTime: isFirstTime(), kept: [...new Set([...(prev?.kept || []), ...(loadKept()?.ids || [])])],
   };
   saveHistory([...h.filter((e) => e.date !== date), entry].sort((a, b) => a.date.localeCompare(b.date)));
 }
@@ -264,6 +269,47 @@ function renderHistory() {
     <li><span class="h-date">${e.date.replace(/-/g, '.')}</span><span class="h-emo" aria-label="원재료 ${e.mats.length}개">${e.mats.map((id) => MAT[id]?.emoji || '').join('')}</span><span class="h-score">${e.score}</span>
       <span class="h-meta">${e.countries}개국 · 다짐 ${e.pledges.length}개${e.kept?.length ? ` · 지킨 다짐 ${e.kept.length}개` : ''}</span></li>`).join('')
     || '<li><span class="h-meta">아직 기록이 없어요.</span></li>';
+}
+
+// 첫 화면: 기록이 있으면 인사와 '오늘 기록하기 / 내 여권 보기'
+function renderWelcome() {
+  const h = loadHistory();
+  const back = h.length > 0;
+  $('#welcome').hidden = !back;
+  $('#start').hidden = back;
+  $('#start-note').hidden = back;
+  if (!back) return;
+  const name = loadSaved()?.nick || '여행자';
+  const n = streak(h);
+  $('#welcome-text').textContent = n ? `다시 오셨네요, ${name}님! 🔥 ${n}일째` : `다시 오셨네요, ${name}님! 오늘부터 다시 쌓아 봐요`;
+}
+
+// 오늘 기록하기: 오늘 이전 마지막 기록에 다짐이 있고 오늘 아직 체크인하지 않았다면 하나씩 묻는다
+function goToday() {
+  state.picked.clear(); syncPicked();
+  const prev = [...loadHistory()].reverse().find((e) => e.date < ymd());
+  const queue = (prev?.pledges || []).filter((id) => MAT[id]);
+  if (!queue.length || loadKept()?.done) { show('s-pick'); return; }
+  state.ci = { queue, i: 0, date: prev.date };
+  saveKept({ date: ymd(), ids: loadKept()?.ids || [], done: false });
+  showCheckin();
+}
+function showCheckin() {
+  const { queue, i, date } = state.ci, m = MAT[queue[i]];
+  $('#ci-progress').textContent = `다짐 ${i + 1} / ${queue.length}`;
+  $('#ci-date').textContent = `${date.slice(5).replace('-', '월 ')}일에 이렇게 다짐했어요.`;
+  $('#ci-em').textContent = m.emoji;
+  $('#ci-action').textContent = m.action;
+  show('s-checkin', i === 0);
+}
+function answerCheckin(kept) {
+  const k = loadKept() || { date: ymd(), ids: [] };
+  const id = state.ci.queue[state.ci.i];
+  if (kept && !k.ids.includes(id)) k.ids.push(id);
+  state.ci.i++;
+  k.done = state.ci.i >= state.ci.queue.length;
+  saveKept(k);
+  if (k.done) show('s-pick'); else showCheckin();
 }
 
 // 4. 결과 여권
@@ -344,8 +390,12 @@ async function init() {
   MAT = Object.fromEntries(data.materials.map((m) => [m.id, m]));
   Q = data.questions; CERTS = data.certs; SOURCE = data.source; MAPNAMES = data.mapNames;
   $('#src').href = SOURCE.url; $('#src').textContent = SOURCE.name;
-  renderCats(); show('s-intro', false);
+  renderCats(); renderWelcome(); show('s-intro', false);
   $('#start').onclick = () => show('s-pick');
+  $('#today-btn').onclick = goToday;
+  $('#book-btn').onclick = () => { renderHistory(); show('s-history'); };
+  $('#kept-yes').onclick = () => answerCheckin(true);
+  $('#kept-no').onclick = () => answerCheckin(false);
 
   $('#search').oninput = (e) => { state.query = e.target.value; renderCats(); };
   $('#cats').onclick = (e) => {
@@ -420,8 +470,8 @@ async function init() {
     catch { prompt('이 링크를 복사하세요', url); }
   };
   $('#to-history').onclick = () => { renderHistory(); show('s-history'); };
-  $('#h-home').onclick = () => show('s-intro');
-  $('#h-today').onclick = () => { state.picked.clear(); syncPicked(); show('s-pick'); };
+  $('#h-home').onclick = () => { renderWelcome(); show('s-intro'); };
+  $('#h-today').onclick = goToday;
   $('#h-clear').onclick = () => {
     if (!confirm('이 기기에 저장된 여권 기록을 모두 지울까요? 되돌릴 수 없어요.')) return;
     try { localStorage.removeItem(HIST_KEY); } catch {}

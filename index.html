@@ -42,9 +42,33 @@
         <small>FROM</small><span></span><small class="to">TO</small>
         <b>내 방</b><div class="route-line"><i>✈</i></div><b>N 개국</b>
       </div>
+      <!-- 재방문: 기록이 있으면 인사 + 오늘 기록하기 / 내 여권 보기 -->
+      <div id="welcome" class="welcome" hidden>
+        <p id="welcome-text"></p>
+        <div class="row">
+          <button id="today-btn">오늘 기록하기</button>
+          <button id="book-btn" class="ghost">내 여권 보기</button>
+        </div>
+      </div>
       <button id="start">여권 만들고 출발하기</button>
-      <span class="note">3분이면 끝나요</span>
+      <span class="note" id="start-note">3분이면 끝나요</span>
     </div>
+  </section>
+
+  <!-- 다짐 체크인: 지난 기록의 다짐을 하나씩 -->
+  <section id="s-checkin" data-step="0" hidden>
+    <p class="eyebrow" id="ci-progress"></p>
+    <h1 tabindex="-1">지난번 다짐, 지켰나요?</h1>
+    <p class="lead" id="ci-date"></p>
+    <div class="ci-card">
+      <span class="ci-em" id="ci-em" aria-hidden="true"></span>
+      <p id="ci-action"></p>
+    </div>
+    <div class="row">
+      <button id="kept-yes">지켰어요</button>
+      <button id="kept-no" class="ghost">아직이요</button>
+    </div>
+    <p class="small muted">지킨 다짐은 '실천 도장'으로 내 여권 기록에 따로 쌓여요. 연결 지수에는 더하지 않아요.</p>
   </section>
 
   <!-- 1. 물건 고르기 -->
