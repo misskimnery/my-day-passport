@@ -175,8 +175,12 @@ function reveal(scroll = true) {
 
 const allAnswered = () => state.qids.every((id) => id in state.vals);
 
+// common1('원재료 이야기를 알고 있었나요?')은 습관이 아니라 인식 질문이라 점수에서 빼고 기록(firstTime)에만 남긴다
+const SCORED = (id) => id !== 'common1';
+const isFirstTime = () => state.vals.common1 !== undefined && state.vals.common1 <= 25; // 거의 몰랐어요·처음 알았어요
+
 function result() {
-  const v = state.qids.filter((id) => id in state.vals).map((id) => [id, state.vals[id]]);
+  const v = state.qids.filter((id) => SCORED(id) && id in state.vals).map((id) => [id, state.vals[id]]);
   if (!v.length) return { avg: 1, best: null, worst: null, allTop: false };
   const avg = Math.max(1, Math.round(v.reduce((s, [, x]) => s + x, 0) / v.length));
   // 동점이면 잘한 점은 앞 문항, 보완할 점은 뒤 문항에서 골라 같은 문항이 겹치지 않게 한다
