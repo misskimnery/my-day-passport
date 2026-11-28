@@ -42,6 +42,7 @@ function gather() {
   state.countries = countries.length;
   $('#world-title').textContent = `오늘 당신의 하루는 ${countries.length}개국과 연결돼 있어요`;
   $('#world-list').textContent = countries.join(' · ');
+  drawMap(countries);
 
   $('#story-list').innerHTML = state.mats.map((m) => `
     <div class="box"><h3>${m.emoji} ${m.name}</h3>
@@ -51,6 +52,28 @@ function gather() {
     </div>`).join('');
   buildQuiz();
   show('s-gather');
+}
+
+// 3. 세계 지도: 정방형 투영(x = 경도+180, y = 90-위도). 지도 로드 실패 시 국가 목록만 보인다.
+let WORLD;
+// 날짜변경선(경도 ±180)을 넘는 구간은 선을 끊어 지도를 가로지르는 줄이 생기지 않게 한다
+const ring = (r) => r.map(([x, y], i) =>
+  (i === 0 || Math.abs(x - r[i - 1][0]) > 180 ? 'M' : 'L') + `${(x + 180).toFixed(1)},${(90 - y).toFixed(1)}`).join('');
+async function drawMap(countries) {
+  try {
+    WORLD ??= await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json').then((r) => r.json());
+  } catch { return; }
+  const on = new Set(countries.map((c) => MAPNAMES[c]).filter((v) => typeof v === 'string'));
+  const shapes = topojson.feature(WORLD, WORLD.objects.countries).features.map((f) => {
+    const g = f.geometry; if (!g) return '';
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+    return `<path class="${on.has(f.properties.name) ? 'on' : ''}" d="${polys.flat().map(ring).join('')}"><title>${f.properties.name}</title></path>`;
+  });
+  // 110m 지도에 없는 작은 섬나라는 점으로 찍는다
+  const dots = countries.map((c) => MAPNAMES[c]).filter(Array.isArray)
+    .map(([x, y]) => `<circle cx="${x + 180}" cy="${90 - y}" r="1.6"/>`);
+  $('#map').innerHTML = shapes.join('') + dots.join('');
+  $('#map').hidden = false;
 }
 
 // 4. 생활 습관 체크: 원재료별 질문 묶음 최대 5개 + 공통 2개
@@ -128,12 +151,12 @@ function buildPassport() {
   show('s-passport');
 }
 
-let SOURCE;
+let SOURCE, MAPNAMES;
 async function init() {
   const [items, data] = await Promise.all(['data/items.json', 'data/materials.json'].map((u) => fetch(u).then((r) => r.json())));
   ITEMS = items;
   MAT = Object.fromEntries(data.materials.map((m) => [m.id, m]));
-  Q = data.questions; CERTS = data.certs; SOURCE = data.source;
+  Q = data.questions; CERTS = data.certs; SOURCE = data.source; MAPNAMES = data.mapNames;
   $('#src').href = SOURCE.url; $('#src').textContent = SOURCE.name;
   renderTabs(); renderGrid();
 

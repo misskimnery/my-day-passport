@@ -86,6 +86,19 @@
     "common1": { "text": "오늘 이야기 카드의 내용을 알고 있었나요?", "options": ["알고 있었음", "들어봄", "처음 알음"], "good": "원재료 이야기를 이미 알고 있었어요", "bad": "원재료 이야기는 처음 들었어요" },
     "common2": { "text": "물건을 살 때 '누가 만들었을까'를 생각해 본 적이 있나요?", "options": ["자주", "가끔", "거의 없음"], "good": "'누가 만들었을까'를 생각해요", "bad": "만든 사람을 떠올린 적이 드물어요" }
   },
+  "mapNames": {
+    "코트디부아르": "Côte d'Ivoire", "나이지리아": "Nigeria", "가나": "Ghana", "카메룬": "Cameroon", "기니": "Guinea",
+    "시에라리온": "Sierra Leone", "브라질": "Brazil", "베트남": "Vietnam", "콜롬비아": "Colombia", "과테말라": "Guatemala",
+    "온두라스": "Honduras", "멕시코": "Mexico", "케냐": "Kenya", "우간다": "Uganda", "탄자니아": "Tanzania",
+    "인도": "India", "미얀마": "Myanmar", "볼리비아": "Bolivia", "도미니카공화국": "Dominican Rep.", "파키스탄": "Pakistan",
+    "태국": "Thailand", "필리핀": "Philippines", "인도네시아": "Indonesia", "말레이시아": "Malaysia", "튀르키예": "Turkey",
+    "마다가스카르": "Madagascar", "말라위": "Malawi", "르완다": "Rwanda", "에콰도르": "Ecuador", "니카라과": "Nicaragua",
+    "벨리즈": "Belize", "아르헨티나": "Argentina", "파라과이": "Paraguay", "중국": "China", "방글라데시": "Bangladesh",
+    "캄보디아": "Cambodia", "투르크메니스탄": "Turkmenistan", "타지키스탄": "Tajikistan", "카자흐스탄": "Kazakhstan",
+    "베냉": "Benin", "부르키나파소": "Burkina Faso", "이집트": "Egypt", "모리셔스": [57.55, -20.25],
+    "콩고민주공화국": "Dem. Rep. Congo", "페루": "Peru", "베네수엘라": "Venezuela", "북한": "North Korea",
+    "차드": "Chad", "라이베리아": "Liberia"
+  },
   "certs": {
     "fairtrade": { "name": "국제공정무역(Fairtrade)", "url": "https://www.fairtrade.net/", "text": "생산자에게 공정한 가격을 보장하고 아동노동·강제노동을 금지하는 기준을 확인한 제품이에요" },
     "rainforest": { "name": "레인포레스트 얼라이언스", "url": "https://www.rainforest-alliance.org/", "text": "농장의 환경과 노동 기준을 함께 확인하는 인증이에요" },
