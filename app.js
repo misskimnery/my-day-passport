@@ -48,13 +48,14 @@ function buildLink() {
 
   $('#link-sub').textContent = `물건 ${picked.length}개 → 원재료 ${state.mats.length}가지`;
   $('#link-title').textContent = `오늘 당신의 하루는 ${countries.length}개국과 연결돼 있어요`;
-  $('#mat-list').innerHTML = state.mats.map((m) => `
-    <article class="mat">
-      <div class="mat-head"><span class="em">${m.emoji}</span>
-        <div><b>${m.name}</b><span class="from">${byMat.get(m.id).join(' · ')}</span></div></div>
-      <p>${m.story || `<b>위험이 보고된 국가</b> ${m.risk}`}</p>
-      <a class="small" href="${SOURCE.url}" target="_blank" rel="noopener">출처: 미국 노동부 ILAB (2024)</a>
-    </article>`).join('');
+  $('#map-count').textContent = `${countries.length} countries`;
+  $('#mat-list').innerHTML = state.mats.map((m, i) => `
+    <li>
+      <span class="em" aria-hidden="true">${m.emoji}</span>
+      <b><span class="no">${String(i + 1).padStart(2, '0')}</span>${m.name}</b>
+      <span class="from">${byMat.get(m.id).join(' · ')}</span>
+      <p>${m.story || `<b>위험이 보고된 국가</b> ${m.risk}`} <a href="${SOURCE.url}" target="_blank" rel="noopener">출처</a></p>
+    </li>`).join('');
   drawMap(countries);
   buildCheck();
   show('s-link');
@@ -92,13 +93,13 @@ function buildCheck() {
     if (q.range) {
       const r = q.range, mid = Math.round((r.min + r.max) / 2);
       state.vals[id] = rangeScore(r, mid);
-      return `<div class="q"><b>${n + 1}. ${q.text}</b>
+      return `<div class="q"><b><span class="no">Q${n + 1}</span>${q.text}</b>
         <output class="q-val" id="out-${id}">${rangeLabel(r, mid)}</output>
         <input type="range" min="${r.min}" max="${r.max}" step="1" value="${mid}" data-q="${id}" aria-label="${q.text}" aria-valuetext="${rangeLabel(r, mid)}">
         <div class="ends"><span>${rangeLabel(r, r.min)}</span><span>${r.maxLabel}</span></div>
       </div>`;
     }
-    return `<fieldset class="q"><legend>${n + 1}. ${q.text}</legend>
+    return `<fieldset class="q"><legend><span class="no">Q${n + 1}</span>${q.text}</legend>
       <div class="opts">${q.options.map((o, k) => `<label><input type="radio" name="${id}" value="${100 - k * 25}"><span>${o}</span></label>`).join('')}</div>
     </fieldset>`;
   }).join('');
@@ -207,7 +208,8 @@ async function init() {
   MAT = Object.fromEntries(data.materials.map((m) => [m.id, m]));
   Q = data.questions; CERTS = data.certs; SOURCE = data.source; MAPNAMES = data.mapNames;
   $('#src').href = SOURCE.url; $('#src').textContent = SOURCE.name;
-  renderTabs(); renderGrid(); show('s-pick', false);
+  renderTabs(); renderGrid(); show('s-intro', false);
+  $('#start').onclick = () => show('s-pick');
 
   $('#tabs').onclick = (e) => { const c = e.target.dataset.cat; if (c) { state.cat = c; renderTabs(); renderGrid(); } };
   $('#search').oninput = (e) => { state.query = e.target.value; renderGrid(); };

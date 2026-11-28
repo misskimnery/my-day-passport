@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>내 하루 여권</title>
   <meta name="description" content="오늘 쓴 물건의 원재료가 어느 나라와 연결돼 있는지 알아보고, 실천 하나를 다짐하는 서비스">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -13,10 +16,42 @@
   <ol><li>고르기</li><li>연결</li><li>체크</li><li>여권</li></ol>
 </header>
 <main>
+  <!-- 0. 스플래시 -->
+  <section id="s-intro" data-step="0">
+    <div class="intro-top">
+      <span class="tag">My Day Passport</span>
+      <span class="tag">SDG 8.7 · 12.8</span>
+    </div>
+    <div class="sdgs">
+      <img src="assets/sdg8.png" alt="SDG 8 양질의 일자리와 경제성장">
+      <img src="assets/sdg12.png" alt="SDG 12 책임 있는 소비와 생산">
+    </div>
+    <h1 class="fact" tabindex="-1">
+      <span class="fact-num">1억 3,800만<small>명</small></span>
+      지금 일하고 있는 아이들 수예요.<br>전 세계 아이 100명 중 8명이에요.
+    </h1>
+    <div class="facts">
+      <div><b>2,760만 명</b><span>강제노동을 하는 사람</span></div>
+      <div><b>204개</b><span>아동·강제노동이 보고된 물건</span></div>
+    </div>
+    <p class="src">출처: ILO·UNICEF 아동노동 추정치(2024), ILO 강제노동 추정치(2021), 미국 노동부 ILAB 목록(2024년 9월)</p>
+
+    <div class="ticket">
+      <p>그 물건 몇 가지는 오늘 내 방에도 있을지 몰라요. 여권 들고 어디까지 이어져 있는지 가 봐요.</p>
+      <div class="route" aria-hidden="true">
+        <div><small>FROM</small><b>내 방</b></div>
+        <div class="route-line"><i>✈</i></div>
+        <div><small>TO</small><b>? 개국</b></div>
+      </div>
+      <button id="start">여권 만들고 출발하기</button>
+      <span class="note">3분이면 끝나요</span>
+    </div>
+  </section>
+
   <!-- 1. 물건 고르기 -->
-  <section id="s-pick" data-step="1">
+  <section id="s-pick" data-step="1" hidden>
     <h1 tabindex="-1">오늘, 무엇을 썼나요?</h1>
-    <p class="lead">물건을 고르면 그 안의 원재료가 어느 나라와 이어져 있는지 보여 드릴게요.</p>
+    <p class="lead">쓴 물건을 다 골라 주세요. 많이 고를수록 지도가 넓어져요.</p>
     <input id="search" type="search" placeholder="물건 검색 (예: 라면)" aria-label="물건 검색">
     <div id="tabs" class="tabs" role="group" aria-label="분야"></div>
     <div id="grid" class="grid"></div>
@@ -26,26 +61,30 @@
     </div>
   </section>
 
-  <!-- 2. 연결: 원재료 + 지도 + 이야기 -->
+  <!-- 2. 연결: 지도 + 원재료 기록 -->
   <section id="s-link" data-step="2" hidden>
     <p class="eyebrow" id="link-sub"></p>
     <h1 id="link-title" tabindex="-1"></h1>
-    <svg id="map" viewBox="0 5 360 145" role="img" aria-label="위험이 보고된 국가 지도" hidden></svg>
-    <p class="small muted">색칠된 곳은 '주요 생산국'이 아니라 노동 위험이 보고된 국가예요.</p>
-    <div id="mat-list" class="stack"></div>
-    <p class="small muted">여기 있는 건 일부예요. 주변 물건 대부분이 이렇게 세계와 연결돼 있어요.</p>
+    <div class="sheet">
+      <div class="sheet-head"><span class="tag">Route map</span><span class="tag" id="map-count"></span></div>
+      <svg id="map" viewBox="0 5 360 145" role="img" aria-label="위험이 보고된 국가 지도" hidden></svg>
+    </div>
+    <p class="small muted map-note">색칠된 곳은 '주요 생산국'이 아니라 노동 위험이 보고된 국가예요.</p>
+    <h2>원재료 기록</h2>
+    <p class="lead">여기 있는 건 일부예요. 주변 물건 대부분이 이렇게 세계와 이어져 있어요.</p>
+    <ol id="mat-list" class="log sheet"></ol>
     <button class="wide" data-go="s-check">내 습관 체크하기</button>
   </section>
 
-  <!-- 3. 습관 스펙트럼 + 다짐 -->
+  <!-- 3. 생활 습관 + 다짐 -->
   <section id="s-check" data-step="3" hidden>
     <h1 tabindex="-1">나의 생활 습관은?</h1>
     <p class="lead">가장 가까운 답을 골라 주세요.</p>
-    <div id="qs" class="stack"></div>
+    <div id="qs" class="form"></div>
     <h2 class="gap">오늘의 다짐</h2>
     <p class="lead" id="pledge-lead"></p>
     <div id="chips" class="chips"></div>
-    <div id="cert-hint" class="stack"></div>
+    <div id="cert-hint"></div>
     <h2 class="gap">여권 정보</h2>
     <div class="photo-pick">
       <div id="photo-preview" class="photo-preview" role="img" aria-label="여권 사진 미리보기"></div>
