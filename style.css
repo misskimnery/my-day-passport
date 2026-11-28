@@ -96,6 +96,10 @@ input[type=search], .nick input {
 .grid button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .grid button[aria-pressed=true]::after { content: "✓"; position: absolute; top: 5px; right: 8px; font-size: .75rem; font-weight: 800; color: var(--accent); }
 .cats > p { padding: 16px; margin: 0; }
+.pick-note { margin: 12px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--paper); font-size: .88rem; }
+.no-record { margin-top: 12px; padding: 12px 14px; background: var(--paper); border: 1px dashed var(--line); border-radius: var(--r); }
+.no-record b { font-size: .9rem; }
+.no-record p { margin: 4px 0 0; }
 .bar {
   position: fixed; left: 0; right: 0; bottom: 0; padding: 12px max(16px, calc(50% - 204px));
   background: rgba(255,255,255,.96); backdrop-filter: blur(8px); border-top: var(--hair);

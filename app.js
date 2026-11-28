@@ -62,6 +62,7 @@ function syncPicked() {
     const el = document.querySelector(`[data-n="${cat}"]`);
     if (el) el.textContent = n ? `${n}개 선택` : '';
   });
+  $('#pick-note').hidden = true;
   const c = $('#count'), txt = `${state.picked.size}개 선택`;
   if (c.textContent !== txt) { c.textContent = txt; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
   $('#to-link').disabled = state.picked.size === 0;
@@ -79,6 +80,10 @@ function buildLink() {
   $('#link-sub').textContent = `물건 ${picked.length}개 → 원재료 ${state.mats.length}가지`;
   $('#link-title').textContent = `오늘 당신의 하루는 ${countries.length}개국과 연결돼 있어요`;
   $('#map-count').textContent = `${countries.length} countries`;
+  // 원재료 기록이 없는 물건(계란·채소 등)은 따로 밝힌다. '위험이 없다'는 뜻은 아니다.
+  const none = picked.filter((i) => !i.materials.length);
+  $('#no-record').hidden = !none.length;
+  $('#no-record-items').textContent = none.map((i) => `${i.icon} ${i.name}`).join('  ');
   $('#mat-list').innerHTML = state.mats.map((m, i) => `
     <li>
       <span class="em" aria-hidden="true">${m.emoji}</span>
@@ -301,7 +306,11 @@ async function init() {
     const c = e.target.dataset.cat;
     e.target.open ? state.open.add(c) : state.open.delete(c);
   }, true);
-  $('#to-link').onclick = buildLink;
+  $('#to-link').onclick = () => {
+    const hasMat = ITEMS.some((i) => state.picked.has(i.id) && i.materials.length);
+    $('#pick-note').hidden = hasMat;
+    if (hasMat) buildLink();
+  };
   document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => show(b.dataset.go)));
   // 보기를 고르면 바로 다음 문항. 슬라이더는 움직이는 동안 값만 바꾸고, 손을 떼거나 '이대로 할게요'를 누르면 다음 문항.
   $('#qs').addEventListener('input', (e) => {

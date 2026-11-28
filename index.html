@@ -53,6 +53,7 @@
     <p class="lead">분야를 눌러 펼치고, 쓴 물건을 골라 주세요.</p>
     <input id="search" type="search" placeholder="물건 검색 (예: 라면)" aria-label="물건 검색">
     <div id="cats" class="cats"></div>
+    <p id="pick-note" class="pick-note" role="status" hidden>고른 물건은 원재료 기록에 없어요. 기록이 있는 물건(과자, 커피, 옷, 휴대폰 등)도 하나 이상 골라 주세요.</p>
     <div class="bar">
       <span id="count" aria-live="polite">0개 선택</span>
       <button id="to-link" disabled>연결 보기</button>
@@ -71,6 +72,11 @@
     <h2>원재료 기록</h2>
     <p class="lead">여기 있는 건 일부예요. 주변 물건 대부분이 이렇게 세계와 이어져 있어요.</p>
     <ol id="mat-list" class="log sheet"></ol>
+    <div id="no-record" class="no-record" hidden>
+      <b>기록에 없는 물건</b>
+      <p id="no-record-items"></p>
+      <p class="small muted">이 서비스가 쓰는 원재료 기록(미국 노동부 목록 18가지)에 연결된 원재료가 없어요. 위험이 없다는 뜻은 아니고, 아직 이 서비스가 다루지 않는다는 뜻이에요.</p>
+    </div>
     <button class="wide" data-go="s-check">내 습관 체크하기</button>
   </section>
 

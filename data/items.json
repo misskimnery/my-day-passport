@@ -1,4 +1,10 @@
 [
+  { "id": "egg", "name": "계란", "cat": "먹거리", "icon": "🥚", "materials": [] },
+  { "id": "veggie", "name": "채소", "cat": "먹거리", "icon": "🥬", "materials": [] },
+  { "id": "rice", "name": "쌀·밥", "cat": "먹거리", "icon": "🍚", "materials": [] },
+  { "id": "fruit", "name": "과일", "cat": "먹거리", "icon": "🍎", "materials": [] },
+  { "id": "meat", "name": "고기", "cat": "먹거리", "icon": "🍖", "materials": [] },
+  { "id": "fish", "name": "생선", "cat": "먹거리", "icon": "🐟", "materials": [] },
   { "id": "americano", "name": "커피", "cat": "먹거리", "icon": "☕", "materials": ["coffee"] },
   { "id": "milktea", "name": "밀크티·버블티", "cat": "먹거리", "icon": "🧋", "materials": ["tea", "sugar"] },
   { "id": "blacktea", "name": "홍차·티백", "cat": "먹거리", "icon": "🍵", "materials": ["tea"] },
