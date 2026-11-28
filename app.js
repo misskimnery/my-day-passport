@@ -339,11 +339,13 @@ function renderHistory() {
   renderDex();
 }
 
-// 오늘의 원재료: 날짜로 18가지 중 하나를 고른다(같은 날엔 늘 같은 원재료)
+// 오늘의 원재료: 열 때마다 18가지 중 하나를 무작위로(직전에 본 것과는 다르게)
 function renderTodayMat() {
   const all = Object.values(MAT);
-  const d = new Date(), day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-  const m = all[day % all.length];
+  let last = null; try { last = sessionStorage.getItem('mdp-tm-last'); } catch {}
+  const pool = all.filter((x) => x.id !== last);
+  const m = pool[Math.floor(Math.random() * pool.length)];
+  try { sessionStorage.setItem('mdp-tm-last', m.id); } catch {}
   // 이야기(story)를 아직 쓰지 않은 원재료는 위험이 보고된 국가로 한 줄을 대신한다
   const closedKey = 'mdp-tm-closed';
   try { if (localStorage.getItem(closedKey) === ymd()) return; } catch {}
