@@ -127,6 +127,22 @@ async function drawMap(countries) {
 // 길어 보이지 않게 한 문항씩 나타나고, 답하면 다음 문항이 열린다.
 // 지난 답은 이 기기(localStorage)에만 남는다. 서버가 없어서 다른 기기와는 이어지지 않는다.
 const SAVE_KEY = 'mdp-last';
+const HIST_KEY = 'mdp-history';
+const loadHistory = () => { try { return JSON.parse(localStorage.getItem(HIST_KEY)) || []; } catch { return []; } };
+const saveHistory = (h) => { try { localStorage.setItem(HIST_KEY, JSON.stringify(h)); } catch {} };
+const pad2 = (n) => String(n).padStart(2, '0');
+// 기기 시간대 기준 날짜(YYYY-MM-DD). toISOString은 UTC라 한국 오전 9시 전엔 하루가 밀린다.
+const ymd = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const dayBefore = (s) => { const d = new Date(`${s}T12:00:00`); d.setDate(d.getDate() - 1); return ymd(d); };
+// 오늘(오늘 기록 전이면 어제)부터 거꾸로 이어진 날짜 수
+function streak(h) {
+  const days = new Set(h.map((e) => e.date));
+  let d = ymd();
+  if (!days.has(d)) d = dayBefore(d);
+  let n = 0;
+  while (days.has(d)) { n++; d = dayBefore(d); }
+  return n;
+}
 const loadSaved = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || null; } catch { return null; } };
 const save = (data) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch {} };
 
@@ -218,6 +234,38 @@ function skipWithSaved() {
   buildPassport();
 }
 
+// 오늘 기록 저장(같은 날 다시 발급하면 덮어쓰되, 그날 체크인한 실천 도장은 남긴다)
+function recordToday(score) {
+  const h = loadHistory(), date = ymd();
+  const prev = h.find((e) => e.date === date);
+  const entry = {
+    date, picked: [...state.picked], mats: state.mats.map((m) => m.id), countries: state.countries,
+    score, pledges: [...state.pledges], firstTime: isFirstTime(), kept: [...new Set([...(prev?.kept || []), ...(state.kept || [])])],
+  };
+  saveHistory([...h.filter((e) => e.date !== date), entry].sort((a, b) => a.date.localeCompare(b.date)));
+}
+
+function renderHistory() {
+  const h = loadHistory();
+  const mats = new Set(h.flatMap((e) => e.mats));
+  const countries = new Set([...mats].flatMap((id) => MAT[id]?.countries || []));
+  const kept = h.reduce((n, e) => n + (e.kept?.length || 0), 0);
+  $('#h-streak').textContent = streak(h);
+  $('#h-countries').textContent = countries.size;
+  $('#h-stamps').textContent = `${mats.size}/${Object.keys(MAT).length}`;
+  $('#h-kept').hidden = !kept;
+  $('#h-kept').textContent = `✅ 지킨 다짐 ${kept}개`;
+  const last7 = h.slice(-7);
+  $('#h-chart').setAttribute('aria-label', last7.length ? `최근 연결 지수: ${last7.map((e) => `${e.date.slice(5)} ${e.score}점`).join(', ')}` : '기록 없음');
+  $('#h-chart').innerHTML = last7.length
+    ? last7.map((e, i) => `<div class="cbar" style="--i:${i}"><b>${e.score}</b><i style="--h:${e.score}%"></i><span>${e.date.slice(5).replace('-', '.')}</span></div>`).join('')
+    : '<p class="chart-empty">아직 기록이 없어요. 오늘 첫 여권을 받아 보세요.</p>';
+  $('#h-list').innerHTML = [...h].reverse().map((e) => `
+    <li><span class="h-date">${e.date.replace(/-/g, '.')}</span><span class="h-emo" aria-label="원재료 ${e.mats.length}개">${e.mats.map((id) => MAT[id]?.emoji || '').join('')}</span><span class="h-score">${e.score}</span>
+      <span class="h-meta">${e.countries}개국 · 다짐 ${e.pledges.length}개${e.kept?.length ? ` · 지킨 다짐 ${e.kept.length}개` : ''}</span></li>`).join('')
+    || '<li><span class="h-meta">아직 기록이 없어요.</span></li>';
+}
+
 // 4. 결과 여권
 function buildPassport() {
   save({ vals: { ...(loadSaved()?.vals || {}), ...state.vals }, pledges: [...state.pledges], nick: $('#nick').value.trim() });
@@ -283,6 +331,7 @@ function buildPassport() {
       <div class="pp-stamps" aria-label="원재료 도장 ${state.mats.length}개">${cells.join('')}</div>
     </div>`;
   countUp($('#pp-score'), avg, String, 900);
+  recordToday(avg);
   show('s-passport');
 }
 
@@ -369,6 +418,14 @@ async function init() {
     const url = location.origin + location.pathname;
     try { await navigator.clipboard.writeText(url); $('#copy').textContent = '복사했어요'; }
     catch { prompt('이 링크를 복사하세요', url); }
+  };
+  $('#to-history').onclick = () => { renderHistory(); show('s-history'); };
+  $('#h-home').onclick = () => show('s-intro');
+  $('#h-today').onclick = () => { state.picked.clear(); syncPicked(); show('s-pick'); };
+  $('#h-clear').onclick = () => {
+    if (!confirm('이 기기에 저장된 여권 기록을 모두 지울까요? 되돌릴 수 없어요.')) return;
+    try { localStorage.removeItem(HIST_KEY); } catch {}
+    renderHistory();
   };
   $('#restart').onclick = () => { state.picked.clear(); $('#nick').value = ''; $('#copy').textContent = '링크 복사'; syncPicked(); show('s-pick'); };
 }

@@ -119,6 +119,7 @@
       <button id="save">이미지 저장</button>
       <button id="copy" class="ghost" aria-live="polite">링크 복사</button>
     </div>
+    <button id="to-history" class="wide ghost">내 여권 기록 보기</button>
     <section class="more" aria-labelledby="more-title">
       <h2 id="more-title">더 알아보기</h2>
       <p class="lead">여권에 나온 이야기를 더 깊이 보고 싶다면.</p>
@@ -132,6 +133,29 @@
       </ul>
     </section>
     <button id="restart" class="text">처음부터 다시</button>
+  </section>
+
+  <!-- 내 여권 기록: 매일 쌓이는 기록 -->
+  <section id="s-history" data-step="0" hidden>
+    <p class="eyebrow">MY PASSPORT BOOK</p>
+    <h1 tabindex="-1">내 여권 기록</h1>
+    <div class="sum">
+      <div><b id="h-streak">0</b><span>일 연속 기록</span></div>
+      <div><b id="h-countries">0</b><span>누적 연결 국가</span></div>
+      <div><b id="h-stamps">0/18</b><span>모은 원재료 도장</span></div>
+    </div>
+    <p id="h-kept" class="h-kept" hidden></p>
+    <h2 class="gap">연결 지수 변화</h2>
+    <p class="lead">최근 7번의 기록이에요.</p>
+    <div id="h-chart" class="chart" role="img"></div>
+    <h2 class="gap">날짜별 도장</h2>
+    <ol id="h-list" class="h-list sheet"></ol>
+    <div class="row">
+      <button id="h-today">오늘 기록하기</button>
+      <button id="h-home" class="ghost">처음 화면</button>
+    </div>
+    <p class="small muted h-note">기록은 이 기기·이 브라우저에만 저장돼요. 다른 기기에서는 보이지 않고, 브라우저 데이터를 지우면 함께 지워져요.</p>
+    <button id="h-clear" class="text">기록 지우기</button>
   </section>
 </main>
 <footer class="small muted">
