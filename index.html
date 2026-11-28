@@ -77,8 +77,14 @@
   <!-- 3. 생활 습관 + 다짐 -->
   <section id="s-check" data-step="3" hidden>
     <h1 tabindex="-1">나의 생활 습관은?</h1>
-    <p class="lead">가장 가까운 답을 골라 주세요.</p>
+    <!-- 두 번째 방문부터: 이 기기에 남은 지난 답으로 건너뛰기 -->
+    <div id="skip" class="skip" hidden>
+      <p>지난번에 답한 기록이 있어요.</p>
+      <button id="skip-btn">지난 답으로 바로 여권 받기</button>
+    </div>
+    <p class="lead"><span id="q-progress"></span> 가장 가까운 답을 골라 주세요. 답하면 다음 질문이 나와요.</p>
     <div id="qs" class="form"></div>
+    <div id="after" hidden>
     <h2 class="gap">오늘의 다짐</h2>
     <p class="lead" id="pledge-lead"></p>
     <div id="chips" class="chips"></div>
@@ -96,6 +102,7 @@
       <input id="nick" maxlength="10" placeholder="여행자">
     </label>
     <button id="to-passport" class="wide" disabled>여권 발급받기</button>
+    </div>
   </section>
 
   <!-- 4. 결과 여권 -->

@@ -96,27 +96,54 @@ async function drawMap(countries) {
 }
 
 // 3. 습관 체크(원재료별 질문 묶음 최대 5개 + 공통 2개) + 다짐
-// 숫자로 답하는 문항은 슬라이더, 나머지는 오지선다(보기는 좋은 습관부터, 100/75/50/25/0점)
+// 숫자로 답하는 문항은 슬라이더, 나머지는 보기 5개 토글(좋은 습관부터 100/75/50/25/0점).
+// 길어 보이지 않게 한 문항씩 나타나고, 답하면 다음 문항이 열린다.
+// 지난 답은 이 기기(localStorage)에만 남는다. 서버가 없어서 다른 기기와는 이어지지 않는다.
+const SAVE_KEY = 'mdp-last';
+const loadSaved = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || null; } catch { return null; } };
+const save = (data) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch {} };
+
 function buildCheck() {
   state.qids = [...new Set(state.mats.map((m) => m.q))].slice(0, 5).concat(['common1', 'common2']);
   state.vals = {};
   state.pledges.clear();
+  const saved = loadSaved();
   $('#qs').innerHTML = state.qids.map((id, n) => {
     const q = Q[id];
     if (q.range) {
       const r = q.range, mid = Math.round((r.min + r.max) / 2);
-      state.vals[id] = rangeScore(r, mid);
-      return `<div class="q"><b><span class="no">Q${n + 1}</span>${q.text}</b>
+      return `<div class="q" data-qid="${id}" hidden><b><span class="no">Q${n + 1}</span>${q.text}</b>
         <output class="q-val" id="out-${id}">${rangeLabel(r, mid)}</output>
         <input type="range" min="${r.min}" max="${r.max}" step="1" value="${mid}" data-q="${id}" aria-label="${q.text}" aria-valuetext="${rangeLabel(r, mid)}">
         <div class="ends"><span>${rangeLabel(r, r.min)}</span><span>${r.maxLabel}</span></div>
+        <button type="button" class="ghost q-ok" data-ok="${id}">이대로 할게요</button>
       </div>`;
     }
-    return `<fieldset class="q"><legend><span class="no">Q${n + 1}</span>${q.text}</legend>
+    return `<fieldset class="q" data-qid="${id}" hidden><legend><span class="no">Q${n + 1}</span>${q.text}</legend>
       <div class="opts">${q.options.map((o, k) => `<label><input type="radio" name="${id}" value="${100 - k * 25}"><span>${o}</span></label>`).join('')}</div>
     </fieldset>`;
   }).join('');
+  // 첫 방문은 필수, 지난 기록이 있고 지금 질문을 모두 덮으면 건너뛰기를 보여 준다
+  $('#skip').hidden = !(saved && state.qids.every((id) => id in saved.vals));
+  $('#after').hidden = true;
+  reveal(false);
   renderPledges();
+}
+
+// 아직 안 답한 첫 문항까지 보여 주고, 다 답했으면 다짐·여권 정보를 연다
+function reveal(scroll = true) {
+  const next = state.qids.find((id) => !(id in state.vals));
+  const upto = next ? state.qids.indexOf(next) : state.qids.length - 1;
+  let opened = null;
+  state.qids.forEach((id, i) => {
+    const el = document.querySelector(`[data-qid="${id}"]`);
+    if (i <= upto && el.hidden) { el.hidden = false; opened = el; }
+  });
+  const done = !next;
+  $('#q-progress').textContent = done ? `${state.qids.length}개 모두 답했어요.` : `${upto + 1} / ${state.qids.length}`;
+  if (done && $('#after').hidden) { $('#after').hidden = false; opened = $('#after'); }
+  const smooth = matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  if (scroll && opened) opened.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
 }
 
 const allAnswered = () => state.qids.every((id) => id in state.vals);
@@ -148,8 +175,21 @@ function renderPledges() {
   $('#to-passport').disabled = state.pledges.size === 0 || !allAnswered();
 }
 
+function skipWithSaved() {
+  const saved = loadSaved(); if (!saved) return;
+  state.qids.forEach((id) => (state.vals[id] = saved.vals[id]));
+  state.pledges = new Set((saved.pledges || []).filter((id) => state.mats.some((m) => m.id === id)));
+  if (!state.pledges.size) {
+    const { worst } = result();
+    state.pledges.add((state.mats.find((m) => m.q === worst) || state.mats[0]).id);
+  }
+  if (!$('#nick').value && saved.nick) $('#nick').value = saved.nick;
+  buildPassport();
+}
+
 // 4. 결과 여권
 function buildPassport() {
+  save({ vals: { ...(loadSaved()?.vals || {}), ...state.vals }, pledges: [...state.pledges], nick: $('#nick').value.trim() });
   const { avg, best, worst, allTop } = result();
   const grade = avg >= 85 ? ['GOLD', '골드'] : avg >= 60 ? ['SILVER', '실버'] : avg >= 30 ? ['BRONZE', '브론즈'] : ['FIRST', '첫 여권'];
   const cats = ITEMS.filter((i) => state.picked.has(i.id)).map((i) => i.cat);
@@ -238,17 +278,28 @@ async function init() {
   }, true);
   $('#to-link').onclick = buildLink;
   document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => show(b.dataset.go)));
-  $('#qs').oninput = $('#qs').onchange = (e) => {
+  // 보기를 고르면 바로 다음 문항. 슬라이더는 움직이는 동안 값만 바꾸고, 손을 떼거나 '이대로 할게요'를 누르면 다음 문항.
+  $('#qs').addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.type !== 'range') return;
+    const r = Q[t.dataset.q].range, label = rangeLabel(r, +t.value);
+    $(`#out-${t.dataset.q}`).textContent = label;
+    t.setAttribute('aria-valuetext', label);
+  });
+  $('#qs').addEventListener('change', (e) => {
     const t = e.target;
     if (t.type === 'radio') state.vals[t.name] = +t.value;
-    else if (t.type === 'range') {
-      const r = Q[t.dataset.q].range, label = rangeLabel(r, +t.value);
-      state.vals[t.dataset.q] = rangeScore(r, +t.value);
-      $(`#out-${t.dataset.q}`).textContent = label;
-      t.setAttribute('aria-valuetext', label);
-    }
-    renderPledges();
-  };
+    else if (t.type === 'range') state.vals[t.dataset.q] = rangeScore(Q[t.dataset.q].range, +t.value);
+    else return;
+    renderPledges(); reveal();
+  });
+  $('#qs').addEventListener('click', (e) => {
+    const id = e.target.dataset?.ok; if (!id) return;
+    const t = document.querySelector(`[data-q="${id}"]`);
+    state.vals[id] = rangeScore(Q[id].range, +t.value);
+    renderPledges(); reveal();
+  });
+  $('#skip-btn').onclick = skipWithSaved;
   // 여권 사진: 고른 파일을 브라우저 안에서만 읽어 쓴다(어디에도 올리지 않음)
   const setPhoto = (src) => {
     state.photo = src;

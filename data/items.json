@@ -2,7 +2,7 @@
   { "id": "americano", "name": "커피", "cat": "먹거리", "icon": "☕", "materials": ["coffee"] },
   { "id": "milktea", "name": "밀크티·버블티", "cat": "먹거리", "icon": "🧋", "materials": ["tea", "sugar"] },
   { "id": "blacktea", "name": "홍차·티백", "cat": "먹거리", "icon": "🍵", "materials": ["tea"] },
-  { "id": "chocomilk", "name": "초코우유", "cat": "먹거리", "icon": "🥛", "materials": ["cocoa", "sugar"] },
+  { "id": "chocomilk", "name": "코코아·초코우유", "cat": "먹거리", "icon": "🥛", "materials": ["cocoa", "sugar"] },
   { "id": "soda", "name": "탄산음료", "cat": "먹거리", "icon": "🥤", "materials": ["sugar"] },
   { "id": "smoothie", "name": "바나나 스무디", "cat": "먹거리", "icon": "🍹", "materials": ["banana", "sugar"] },
   { "id": "chocolate", "name": "초콜릿", "cat": "먹거리", "icon": "🍫", "materials": ["cocoa", "sugar"] },
