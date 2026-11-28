@@ -280,13 +280,22 @@ function renderTodayMat() {
   const d = new Date(), day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
   const m = all[day % all.length];
   // 이야기(story)를 아직 쓰지 않은 원재료는 위험이 보고된 국가로 한 줄을 대신한다
-  const line = m.story || `위험이 보고된 국가: ${m.risk}`;
-  $('#today-mat').innerHTML = `<span class="em" aria-hidden="true">${m.emoji}</span>
+  const closedKey = 'mdp-tm-closed';
+  try { if (localStorage.getItem(closedKey) === ymd()) return; } catch {}
+  $('#today-mat').innerHTML = `
     <span class="tag">Today's material</span>
-    <b>오늘의 원재료, ${m.name}</b>
-    <p>${line}</p>
-    <p class="act" style="grid-column: 2">실천: ${m.action}</p>`;
+    <button type="button" class="tm-x" aria-label="오늘의 원재료 닫기">✕</button>
+    <div class="tm-head"><span class="em" aria-hidden="true">${m.emoji}</span><b>${m.name}</b></div>
+    <p>${m.action}</p>`;
+  $('#today-mat').setAttribute('aria-label', `오늘의 원재료 ${m.name}. ${m.story || `위험이 보고된 국가 ${m.risk}`}`);
   $('#today-mat').hidden = false;
+  $('#today-mat .tm-x').onclick = () => {
+    try { localStorage.setItem(closedKey, ymd()); } catch {}
+    const el = $('#today-mat');
+    if (calm()) { el.hidden = true; return; }
+    el.classList.add('closing');
+    el.addEventListener('animationend', () => { el.hidden = true; el.classList.remove('closing'); }, { once: true });
+  };
 }
 
 // 첫 화면: 기록이 있으면 인사와 '오늘 기록하기 / 내 여권 보기'

@@ -276,16 +276,25 @@ input[type=search], .nick input {
   .more { animation: fade-up 400ms var(--ease-out) 900ms backwards; }
 }
 
-/* 오늘의 원재료 */
-.today-mat { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; margin-top: 18px; padding: 12px 14px; background: var(--paper); border: var(--hair); border-radius: var(--r); }
-.today-mat .em { grid-row: span 3; width: 44px; height: 44px; border-radius: 50%; border: 1.5px dashed var(--gold); display: grid; place-items: center; font-size: 1.3rem; }
-.today-mat .tag { color: var(--gold-ink); }
-.today-mat b { font-size: .98rem; }
-.today-mat p { margin: 0; font-size: .82rem; color: var(--muted); line-height: 1.45; }
-.today-mat p.act { color: var(--accent); font-weight: 700; }
-.today-mat + .ticket { margin-top: 12px; }
+/* 오늘의 원재료: 첫 화면 오른쪽 위 빈자리에 뜨는 작은 쪽지. X로 닫으면 그날은 다시 안 뜸 */
+/* 아이콘과 같은 줄 오른쪽 끝에 둬서 화면 높이와 상관없이 큰 숫자를 가리지 않는다 */
+.sdgs { flex-wrap: wrap; align-items: flex-start; }
+.today-mat { position: relative; margin-left: auto; align-self: flex-start; width: 150px; padding: 12px 12px 12px; background: var(--paper); border: var(--hair); border-radius: var(--r); box-shadow: 0 8px 24px rgba(31, 26, 28, .12); }
+.today-mat .tag { display: block; color: var(--gold-ink); font-size: .68rem; padding-right: 26px; }
+.today-mat .tm-head { display: flex; align-items: center; gap: 6px; margin: 6px 0 4px; }
+.today-mat .em { font-size: 1.35rem; line-height: 1; }
+.today-mat b { font-size: .92rem; line-height: 1.25; }
+.today-mat p { margin: 0; font-size: .78rem; line-height: 1.4; color: var(--accent); font-weight: 700; }
+/* X: 보이는 건 작아도 누르는 자리는 44px */
+.tm-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; background: none; color: var(--muted); font-size: 1.1rem; font-weight: 400; border-radius: 0 var(--r) 0 var(--r); }
+.tm-x:active:not(:disabled) { transform: none; color: var(--ink); }
+/* 아이콘 옆에 150px이 안 남는 좁은 화면에선 아이콘 아래 한 줄을 다 쓴다 */
+@media (max-width: 369px) { .today-mat { width: 100%; margin-left: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-  .today-mat { animation: fade-up 400ms var(--ease-out) 1000ms backwards; }
+  .today-mat:not([hidden]) { animation: note-in 420ms var(--ease-out) 1200ms backwards; transform-origin: top right; }
+  @keyframes note-in { from { opacity: 0; scale: .9; translate: 8px -8px; } }
+  .today-mat.closing { animation: note-out 180ms ease-in forwards; transform-origin: top right; }
+  @keyframes note-out { to { opacity: 0; scale: .92; } }
 }
 /* 재방문 인사 */
 .welcome p { margin: 0 0 10px; font-size: 1.05rem; font-weight: 800; color: var(--ink); }
