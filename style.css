@@ -116,12 +116,34 @@ input[type=search], .nick input {
 .log { margin: 0; padding: 0; list-style: none; }
 .log li { display: grid; grid-template-columns: 44px 1fr; gap: 4px 12px; padding: 14px; border-top: var(--hair); }
 .log li:first-child { border-top: 0; }
-.log .em { grid-row: span 3; width: 44px; height: 44px; border-radius: 50%; border: 1.5px dashed var(--gold); display: grid; place-items: center; font-size: 1.3rem; }
+.log .em { grid-row: span 4; width: 44px; height: 44px; border-radius: 50%; border: 1.5px dashed var(--gold); display: grid; place-items: center; font-size: 1.3rem; }
 .log b { font-size: 1rem; }
 .log .no { font-family: var(--cond); color: var(--gold-ink); font-weight: 500; margin-right: 6px; letter-spacing: .04em; }
 .log .from { color: var(--muted); font-size: .82rem; }
 .log p { margin: 4px 0 0; font-size: .86rem; }
 .log a { font-size: .78rem; }
+/* 위험이 보고된 국가: 사이렌 + 빨간 반투명 상자로 따로 강조 */
+.risk { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 2px; padding: 10px 12px; border-radius: 6px; background: rgba(214, 40, 57, .09); border: 1px solid rgba(214, 40, 57, .28); }
+.risk-ic { font-size: 1.1rem; line-height: 1.3; }
+.risk b { display: block; font-size: .8rem; color: #b3122b; letter-spacing: -.01em; }
+.risk span { font-size: .86rem; line-height: 1.5; }
+
+/* 더 알아보기 */
+.more { margin-top: 36px; }
+.links { list-style: none; margin: 0; padding: 0; background: var(--paper); border: var(--hair); border-radius: var(--r); }
+.links li + li { border-top: var(--hair); }
+.links a { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 14px 14px; color: var(--ink); text-decoration: none; position: relative; }
+.links a::after { content: "↗"; grid-row: 1 / span 3; grid-column: 2; align-self: center; color: var(--accent); font-weight: 700; transition: transform 160ms var(--ease-out); }
+.links a:active { background: #faf6f7; }
+.lk-tag { font-family: var(--cond); font-size: .72rem; letter-spacing: .08em; color: var(--gold-ink); }
+.links b { font-size: .95rem; }
+.links a span:last-of-type { font-size: .82rem; color: var(--muted); }
+@media (hover: hover) and (pointer: fine) {
+  .links a:hover { background: #faf6f7; }
+  .links a:hover::after { transform: translate(2px, -2px); }
+  button:hover:not(:disabled) { filter: brightness(1.06); }
+  .grid button:hover:not([aria-pressed=true]) { border-color: #cdbfc5; }
+}
 
 /* 3. 생활 습관 신고서: 한 장의 서식, 문항은 선으로 구분 */
 .form { background: var(--paper); border: var(--hair); border-radius: var(--r); }
@@ -204,14 +226,49 @@ input[type=search], .nick input {
 .ticket button { width: 100%; }
 .ticket .note { display: block; text-align: center; margin-top: 8px; font-size: .78rem; color: var(--gold-ink); }
 
-/* 움직임은 의미 있는 두 곳만: 출발(비행기가 점선을 따라 한 번 이동)과 여권 도장 */
+/* 움직임: 각각 뜻이 있는 곳에만. 움직임 줄이기 설정이면 모두 끈다(숫자는 바로 최종값). */
 @media (prefers-reduced-motion: no-preference) {
-  .route-line i { animation: fly 1.2s var(--ease-out) .3s backwards; }
-  @keyframes fly { from { translate: -60px 0; opacity: 0; } }
-  .st:not(.empty) { animation: stamp 320ms var(--ease-out) backwards; }
-  .st:nth-child(2) { animation-delay: 40ms; } .st:nth-child(3) { animation-delay: 70ms; }
-  .st:nth-child(4) { animation-delay: 95ms; } .st:nth-child(n+5) { animation-delay: 115ms; }
-  @keyframes stamp { from { transform: scale(1.25); opacity: 0; } }
+  /* 스플래시: SDG 아이콘이 도장처럼 찍히고, 숫자는 JS가 세어 올리고, 비행기가 출발 */
+  .sdgs img { animation: stamp-in 420ms var(--ease-out) backwards; }
+  .sdgs img:last-child { animation-delay: 140ms; }
+  @keyframes stamp-in { from { opacity: 0; scale: 1.35; } 70% { scale: .97; } }
+  .facts, .src { animation: fade-up 400ms var(--ease-out) 900ms backwards; }
+  .ticket { animation: fade-up 400ms var(--ease-out) 1100ms backwards; }
+  .route-line i { animation: fly 1.1s var(--ease-out) 1.3s backwards; }
+  @keyframes fly { from { translate: -70px 0; opacity: 0; } }
+  @keyframes fade-up { from { opacity: 0; translate: 0 10px; } }
+
+  /* 고르기: 분야를 펼치면 물건이 차례로, 고르면 톡 튀며 체크 */
+  .cat[open] .grid button { animation: fade-up 260ms var(--ease-out) backwards; }
+  .cat[open] .grid button:nth-child(-n+3) { animation-delay: 0ms; }
+  .cat[open] .grid button:nth-child(n+4):nth-child(-n+6) { animation-delay: 40ms; }
+  .cat[open] .grid button:nth-child(n+7):nth-child(-n+9) { animation-delay: 70ms; }
+  .cat[open] .grid button:nth-child(n+10) { animation-delay: 95ms; }
+  .grid button[aria-pressed=true] { animation: pop 260ms var(--ease-out); }
+  .grid button[aria-pressed=true]::after { animation: pop 260ms var(--ease-out); }
+  @keyframes pop { 0% { scale: .92; } 60% { scale: 1.04; } 100% { scale: 1; } }
+  .bump { animation: pop 260ms var(--ease-out); display: inline-block; }
+
+  /* 연결: 위험 국가가 하나씩 물들고, 기록은 스크롤해서 보일 때 나타남 */
+  #map path.on { animation: ink 500ms ease calc(var(--i, 0) * 25ms) backwards; }
+  @keyframes ink { from { fill: #ece8ea; } }
+  .log li { transition: opacity 400ms var(--ease-out), translate 400ms var(--ease-out); }
+  .log li.wait { opacity: 0; translate: 0 14px; }
+  .log li.in .risk-ic { animation: siren 600ms ease 200ms; display: inline-block; }
+  @keyframes siren { 0%, 100% { rotate: 0deg; } 25% { rotate: -14deg; } 50% { rotate: 12deg; } 75% { rotate: -6deg; } }
+
+  /* 체크: 답하면 다음 질문이 아래에서 올라옴 */
+  .q:not([hidden]), #after:not([hidden]) { animation: fade-up 320ms var(--ease-out); }
+  .opts label:active { scale: .96; }
+  .opts label { transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, scale 120ms var(--ease-out); }
+
+  /* 여권: 출력되듯 위에서부터 드러나고, 비행기가 날고, 도장이 찍힘 */
+  .pp { animation: print 700ms var(--ease-out); }
+  @keyframes print { from { clip-path: inset(0 0 100% 0 round 24px); translate: 0 -12px; } to { clip-path: inset(0 0 0 0 round 24px); } }
+  .tk-line { animation: fade-up 300ms var(--ease-out) 500ms backwards; }
+  .st { animation: stamp 320ms var(--ease-out) backwards; animation-delay: calc(700ms + var(--i, 0) * 60ms); }
+  @keyframes stamp { from { scale: 1.4; opacity: 0; rotate: -8deg; } }
+  .more { animation: fade-up 400ms var(--ease-out) 900ms backwards; }
 }
 
 /* 4. 여권 (9:16)

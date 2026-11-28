@@ -21,6 +21,22 @@ function show(id, focus = true) {
 // 숫자 문항(슬라이더): 값 → 표시 글자, 점수(0~100)
 const rangeLabel = (r, v) => (v >= r.max ? r.maxLabel : `${v}${r.unit}`);
 const rangeScore = (r, v) => Math.round(((v - r.min) / (r.max - r.min)) * 100);
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 숫자를 0부터 세어 올린다(움직임 줄이기 설정이면 바로 최종값)
+function countUp(el, to, fmt = (v) => v.toLocaleString(), ms = 1100) {
+  if (calm()) { el.textContent = fmt(to); return; }
+  const t0 = performance.now();
+  const tick = (t) => {
+    const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(Math.round(to * e));
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+// 원재료 기록은 화면에 들어올 때 나타난다
+const revealer = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => {
+  if (e.isIntersecting) { e.target.classList.replace('wait', 'in'); revealer.unobserve(e.target); }
+}), { rootMargin: '0px 0px -40px 0px' }) : null;
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // 1. 물건 고르기: 분야를 접었다 펼치는 목록. 처음엔 모두 접혀 있다.
@@ -46,7 +62,8 @@ function syncPicked() {
     const el = document.querySelector(`[data-n="${cat}"]`);
     if (el) el.textContent = n ? `${n}개 선택` : '';
   });
-  $('#count').textContent = `${state.picked.size}개 선택`;
+  const c = $('#count'), txt = `${state.picked.size}개 선택`;
+  if (c.textContent !== txt) { c.textContent = txt; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
   $('#to-link').disabled = state.picked.size === 0;
 }
 
@@ -67,8 +84,11 @@ function buildLink() {
       <span class="em" aria-hidden="true">${m.emoji}</span>
       <b><span class="no">${String(i + 1).padStart(2, '0')}</span>${m.name}</b>
       <span class="from">${byMat.get(m.id).join(' · ')}</span>
-      <p>${m.story || `<b>위험이 보고된 국가</b> ${m.risk}`} <a href="${SOURCE.url}" target="_blank" rel="noopener">출처</a></p>
+      ${m.story ? `<p>${m.story}</p>` : ''}
+      <div class="risk"><span class="risk-ic" aria-hidden="true">🚨</span><div><b>위험이 보고된 국가</b><span>${m.risk}</span></div></div>
+      <a href="${SOURCE.url}" target="_blank" rel="noopener">출처: 미국 노동부 ILAB</a>
     </li>`).join('');
+  if (revealer && !calm()) document.querySelectorAll('#mat-list li').forEach((li) => { li.classList.add('wait'); revealer.observe(li); });
   drawMap(countries);
   buildCheck();
   show('s-link');
@@ -83,10 +103,12 @@ async function drawMap(countries) {
     WORLD ??= await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json').then((r) => r.json());
   } catch { return; }
   const on = new Set(countries.map((c) => MAPNAMES[c]).filter((v) => typeof v === 'string'));
+  let n = 0;
   const shapes = topojson.feature(WORLD, WORLD.objects.countries).features.map((f) => {
     const g = f.geometry; if (!g) return '';
     const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
-    return `<path class="${on.has(f.properties.name) ? 'on' : ''}" d="${polys.flat().map(ring).join('')}"><title>${f.properties.name}</title></path>`;
+    const hit = on.has(f.properties.name);
+    return `<path class="${hit ? 'on' : ''}"${hit ? ` style="--i:${n++}"` : ''} d="${polys.flat().map(ring).join('')}"><title>${f.properties.name}</title></path>`;
   });
   // 110m 지도에 없는 작은 섬나라는 점으로 찍는다
   const dots = countries.map((c) => MAPNAMES[c]).filter(Array.isArray)
@@ -200,11 +222,10 @@ function buildPassport() {
   const pad = (n, w = 2) => String(n).padStart(w, '0');
   const date = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
   const pledges = state.mats.filter((m) => state.pledges.has(m.id)).map((m) => m.action);
-  // 도장: 8칸 격자. 남는 칸은 빈 칸으로 채워 줄을 맞추고, 넘치면 마지막 칸에 +N
+  // 도장: 고른 원재료 수만큼만 칸을 만든다(빈 칸 없음). 넘치면 마지막 칸에 +N
   const shown = state.mats.length > STAMP_MAX ? state.mats.slice(0, STAMP_MAX - 1) : state.mats;
-  const cells = shown.map((m) => `<span class="st" title="${m.name}">${m.emoji}</span>`);
+  const cells = shown.map((m, i) => `<span class="st" style="--i:${i}" title="${m.name}">${m.emoji}</span>`);
   if (state.mats.length > STAMP_MAX) cells.push(`<span class="st more">+${state.mats.length - shown.length}</span>`);
-  while (cells.length % 8) cells.push('<span class="st empty"></span>');
   const field = (label, value, cls = '') => `<div class="fd ${cls}"><i>${label}</i><b>${value}</b></div>`;
 
   $('#card').innerHTML = `
@@ -239,7 +260,7 @@ function buildPassport() {
         </div>
         <div class="pp-fields">
           ${field('유형', type, 'full')}
-          ${field('연결 지수', `${avg}<small>/100</small>`)}
+          ${field('연결 지수', `<span id="pp-score">${avg}</span><small>/100</small>`)}
           ${field('등급', grade[1])}
           ${field('연결 국가', `${state.countries}개국`)}
           ${field('발급일', date.slice(2))}
@@ -252,10 +273,14 @@ function buildPassport() {
       </div>
       <div class="pp-stamps" aria-label="원재료 도장 ${state.mats.length}개">${cells.join('')}</div>
     </div>`;
+  countUp($('#pp-score'), avg, String, 900);
   show('s-passport');
 }
 
 async function init() {
+  // 스플래시 숫자는 데이터를 기다리지 않고 바로 세기 시작(1억 3,800만 = 만 단위로 0 → 13,800)
+  const man = (v) => `${v >= 10000 ? `${Math.floor(v / 10000)}억 ` : ''}${(v % 10000).toLocaleString()}만`;
+  countUp($('#big-num'), 13800, man, 1300);
   const [items, data] = await Promise.all(['data/items.json', 'data/materials.json'].map((u) => fetch(u).then((r) => r.json())));
   ITEMS = items;
   MAT = Object.fromEntries(data.materials.map((m) => [m.id, m]));
