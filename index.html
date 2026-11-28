@@ -15,13 +15,13 @@
 <main>
   <!-- 1. 물건 고르기 -->
   <section id="s-pick" data-step="1">
-    <h1>오늘, 무엇을 썼나요?</h1>
+    <h1 tabindex="-1">오늘, 무엇을 썼나요?</h1>
     <p class="lead">물건을 고르면 그 안의 원재료가 어느 나라와 이어져 있는지 보여 드릴게요.</p>
     <input id="search" type="search" placeholder="물건 검색 (예: 라면)" aria-label="물건 검색">
-    <div id="tabs" class="tabs" role="tablist"></div>
+    <div id="tabs" class="tabs" role="group" aria-label="분야"></div>
     <div id="grid" class="grid"></div>
     <div class="bar">
-      <span id="count">0개 선택</span>
+      <span id="count" aria-live="polite">0개 선택</span>
       <button id="to-link" disabled>연결 보기</button>
     </div>
   </section>
@@ -29,7 +29,7 @@
   <!-- 2. 연결: 원재료 + 지도 + 이야기 -->
   <section id="s-link" data-step="2" hidden>
     <p class="eyebrow" id="link-sub"></p>
-    <h2 id="link-title"></h2>
+    <h1 id="link-title" tabindex="-1"></h1>
     <svg id="map" viewBox="0 5 360 145" role="img" aria-label="위험이 보고된 국가 지도" hidden></svg>
     <p class="small muted">색칠된 곳은 '주요 생산국'이 아니라 노동 위험이 보고된 국가예요.</p>
     <div id="mat-list" class="stack"></div>
@@ -39,7 +39,7 @@
 
   <!-- 3. 습관 스펙트럼 + 다짐 -->
   <section id="s-check" data-step="3" hidden>
-    <h2>나는 어느 쪽에 가까울까요?</h2>
+    <h1 tabindex="-1">나는 어느 쪽에 가까울까요?</h1>
     <p class="lead">슬라이더를 내 습관에 맞게 옮겨 주세요.</p>
     <div id="sliders" class="stack"></div>
     <h2 class="gap">오늘의 다짐</h2>
@@ -54,10 +54,11 @@
 
   <!-- 4. 결과 여권 -->
   <section id="s-passport" data-step="4" hidden>
+    <h1 tabindex="-1">여권이 발급됐어요</h1>
     <div id="card"></div>
     <div class="row">
       <button id="save">이미지 저장</button>
-      <button id="copy" class="ghost">링크 복사</button>
+      <button id="copy" class="ghost" aria-live="polite">링크 복사</button>
     </div>
     <button id="restart" class="text">처음부터 다시</button>
   </section>

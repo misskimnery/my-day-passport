@@ -7,17 +7,24 @@ const STAMP_SPOTS = [[6, 6, -12], [30, 0, 8], [54, 8, -4], [78, 2, 12], [17, 38,
 let ITEMS, MAT, Q, CERTS, SOURCE, MAPNAMES, WORLD;
 const state = { picked: new Set(), cat: '전체', query: '', mats: [], qids: [], vals: {}, pledges: new Set() };
 
-function show(id) {
+function show(id, focus = true) {
   document.querySelectorAll('main > section').forEach((s) => (s.hidden = s.id !== id));
   const step = +$('#' + id).dataset.step;
-  document.querySelectorAll('.steps li').forEach((li, i) => li.classList.toggle('on', i < step));
+  document.querySelectorAll('.steps li').forEach((li, i) => {
+    li.classList.toggle('on', i < step);
+    li.toggleAttribute('aria-current', i === step - 1);
+  });
   scrollTo(0, 0);
+  // 화면이 바뀌면 새 제목으로 초점을 옮겨, 스크린리더 사용자도 어디로 왔는지 알 수 있게 한다
+  if (focus) $(`#${id} h1`).focus({ preventScroll: true });
 }
+// 슬라이더 위치를 소리로도 알 수 있게 (예: "고장 날 때까지 써요 쪽")
+const valueText = (q, v) => (v === 50 ? '중간' : `${v < 50 ? q.low : q.high} 쪽${v === 0 || v === 100 ? ' 끝' : ''}`);
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // 1. 물건 고르기
 function renderTabs() {
-  $('#tabs').innerHTML = CATS.map((c) => `<button role="tab" aria-selected="${c === state.cat}" data-cat="${c}">${c}</button>`).join('');
+  $('#tabs').innerHTML = CATS.map((c) => `<button aria-pressed="${c === state.cat}" data-cat="${c}">${c}</button>`).join('');
 }
 function renderGrid() {
   const q = state.query.trim();
@@ -80,7 +87,7 @@ function buildCheck() {
   state.pledges.clear();
   $('#sliders').innerHTML = state.qids.map((id) => `
     <div class="q"><b>${Q[id].text}</b>
-      <input type="range" min="0" max="100" step="25" value="50" data-q="${id}" aria-label="${Q[id].text}">
+      <input type="range" min="0" max="100" step="25" value="50" data-q="${id}" aria-label="${Q[id].text}" aria-valuetext="중간">
       <div class="ends"><span>${Q[id].low}</span><span>${Q[id].high}</span></div>
     </div>`).join('');
   renderPledges();
@@ -133,7 +140,7 @@ function buildPassport() {
         <div class="pp-top"><span>BOARDING PASS</span><span>MY DAY PASSPORT</span></div>
         <div class="pp-route">
           <div><small>FROM</small><b>ROOM</b><span>내 방</span></div>
-          <div class="pp-plane">✈</div>
+          <div class="pp-plane" aria-hidden="true">✈</div>
           <div><small>TO</small><b>${pad(state.countries, 3)}</b><span>개국</span></div>
         </div>
         <div class="pp-meta">
@@ -144,7 +151,7 @@ function buildPassport() {
       </div>
       <div class="pp-body">
         <div class="pp-who">
-          <div class="pp-photo">${icon}</div>
+          <div class="pp-photo" aria-hidden="true">${icon}</div>
           <div><small>NAME</small><div class="pp-name">${esc(nick)}</div><div class="pp-type">${type}</div></div>
           <div class="pp-score"><small>연결 지수</small><b>${avg}</b><span class="pp-grade">${grade[1]}</span></div>
         </div>
@@ -153,10 +160,10 @@ function buildPassport() {
           <li><i>보완할 점</i><span>${allTop ? '지금 습관을 주변에 나눠 주세요' : Q[worst].bad}</span></li>
           <li><i>내 다짐</i><span><b>${pledges.join(' · ')}</b></span></li>
         </ul>
-        <div class="pp-stamps">${stamps}</div>
+        <div class="pp-stamps" aria-hidden="true">${stamps}</div>
       </div>
       <div class="pp-tear"></div>
-      <div class="pp-mrz">P&lt;MYDAY&lt;&lt;SDG12&lt;8&lt;&lt;SDG8&lt;7&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>${pad(avg, 3)}&lt;${pad(state.countries, 3)}&lt;${ymd}&lt;&lt;${pad(state.mats.length)}&lt;MATERIALS&lt;&lt;&lt;&lt;&lt;&lt;</div>
+      <div class="pp-mrz" aria-hidden="true">P&lt;MYDAY&lt;&lt;SDG12&lt;8&lt;&lt;SDG8&lt;7&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>${pad(avg, 3)}&lt;${pad(state.countries, 3)}&lt;${ymd}&lt;&lt;${pad(state.mats.length)}&lt;MATERIALS&lt;&lt;&lt;&lt;&lt;&lt;</div>
     </div>`;
   show('s-passport');
 }
@@ -167,7 +174,7 @@ async function init() {
   MAT = Object.fromEntries(data.materials.map((m) => [m.id, m]));
   Q = data.questions; CERTS = data.certs; SOURCE = data.source; MAPNAMES = data.mapNames;
   $('#src').href = SOURCE.url; $('#src').textContent = SOURCE.name;
-  renderTabs(); renderGrid(); show('s-pick');
+  renderTabs(); renderGrid(); show('s-pick', false);
 
   $('#tabs').onclick = (e) => { const c = e.target.dataset.cat; if (c) { state.cat = c; renderTabs(); renderGrid(); } };
   $('#search').oninput = (e) => { state.query = e.target.value; renderGrid(); };
@@ -178,7 +185,12 @@ async function init() {
   };
   $('#to-link').onclick = buildLink;
   document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => show(b.dataset.go)));
-  $('#sliders').oninput = (e) => { state.vals[e.target.dataset.q] = +e.target.value; renderPledges(); };
+  $('#sliders').oninput = (e) => {
+    const id = e.target.dataset.q;
+    state.vals[id] = +e.target.value;
+    e.target.setAttribute('aria-valuetext', valueText(Q[id], state.vals[id]));
+    renderPledges();
+  };
   $('#chips').onclick = (e) => {
     const id = e.target.closest('button')?.dataset.m; if (!id) return;
     state.pledges.has(id) ? state.pledges.delete(id) : state.pledges.add(id);

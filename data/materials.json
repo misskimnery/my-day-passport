@@ -288,9 +288,7 @@
       "name": "코발트",
       "emoji": "🔋",
       "q": "device",
-      "certs": [
-        "tco"
-      ],
+      "certs": [],
       "risk": "콩고민주공화국(아동·강제)",
       "countries": [
         "콩고민주공화국"
