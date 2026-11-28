@@ -17,6 +17,7 @@ function show(id, focus = true) {
   scrollTo(0, 0);
   // 화면이 바뀌면 새 제목으로 초점을 옮겨, 스크린리더 사용자도 어디로 왔는지 알 수 있게 한다
   if (focus) $(`#${id} h1`).focus({ preventScroll: true });
+  if (id === 's-pick') requestAnimationFrame(drawLines); // 숨겨져 있던 동안엔 선 위치를 잴 수 없어서 보일 때 다시 그린다
 }
 // 숫자 문항(슬라이더): 값 → 표시 글자, 점수(0~100)
 const rangeLabel = (r, v) => (v >= r.max ? r.maxLabel : `${v}${r.unit}`);
@@ -41,6 +42,64 @@ const revealer = 'IntersectionObserver' in window ? new IntersectionObserver((es
 const josa = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? '을' : '를'; };
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// 인물 그림: 분야마다 이어질 부위(그림 기준 %)와 버튼 자리(왼쪽/오른쪽, 위에서 %)
+const FIG = {
+  화장품: { at: [37, 13], side: 'l', y: 9 },
+  먹거리: { at: [52, 17.5], side: 'r', y: 7 },
+  전자기기: { at: [62.5, 26], side: 'r', y: 30 },
+  옷: { at: [50, 60], side: 'r', y: 62 },
+  생활용품: { at: [21, 64], side: 'l', y: 80 },
+};
+function buildFigure() {
+  const body = $('#fig-body'), fig = $('#fig');
+  CATS.forEach(([cat, icon]) => {
+    const f = FIG[cat];
+    body.insertAdjacentHTML('beforeend', `<span class="dot" data-dot="${cat}" style="left:${f.at[0]}%;top:${f.at[1]}%"></span>`);
+    fig.insertAdjacentHTML('beforeend', `<button type="button" class="fig-chip ${f.side}" data-fig="${cat}" aria-expanded="false" aria-controls="cats" style="top:${f.y}%">
+      <span aria-hidden="true">${icon}</span>${cat}<span class="n" data-n2="${cat}"></span></button>`);
+  });
+  fig.addEventListener('click', (e) => { const c = e.target.closest('[data-fig]')?.dataset.fig; if (c) toggleCat(c); });
+  addEventListener('resize', drawLines);
+  body.querySelector('img').addEventListener('load', drawLines);
+  document.fonts?.ready.then(drawLines);
+  tiltFigure();
+}
+// 점(부위)에서 버튼까지 ㄱ자로 꺾인 선
+function drawLines() {
+  const fig = $('#fig'); if (!fig.offsetParent) return;
+  const F = fig.getBoundingClientRect();
+  $('#fig-lines').setAttribute('viewBox', `0 0 ${F.width} ${F.height}`);
+  $('#fig-lines').innerHTML = CATS.map(([cat]) => {
+    const d = fig.querySelector(`[data-dot="${cat}"]`).getBoundingClientRect();
+    const c = fig.querySelector(`[data-fig="${cat}"]`).getBoundingClientRect();
+    const dx = d.left + d.width / 2 - F.left, dy = d.top + d.height / 2 - F.top;
+    const ax = (FIG[cat].side === 'l' ? c.right : c.left) - F.left, ay = c.top + c.height / 2 - F.top;
+    const mx = (dx + ax) / 2;
+    return `<path class="${state.openCat === cat ? 'on' : ''}" d="M${dx},${dy} H${mx} V${ay} H${ax}"/>`;
+  }).join('');
+}
+function toggleCat(cat) {
+  state.openCat = state.openCat === cat ? null : cat;
+  renderCats();
+  if (state.openCat && !calm()) $('#cats').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+// 3D 느낌: 마우스(또는 휴대폰 기울기)에 따라 인물이 살짝 돌아간다
+function tiltFigure() {
+  if (calm()) return;
+  const body = $('#fig-body'), fig = $('#fig');
+  const set = (rx, ry) => { body.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; };
+  fig.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const r = fig.getBoundingClientRect();
+    set(((e.clientY - r.top) / r.height - 0.5) * -8, ((e.clientX - r.left) / r.width - 0.5) * 14);
+  });
+  fig.addEventListener('pointerleave', () => set(0, 0));
+  addEventListener('deviceorientation', (e) => {
+    if (e.gamma == null || !$('#s-pick').offsetParent) return;
+    set(Math.max(-6, Math.min(6, (e.beta - 45) / 6)), Math.max(-10, Math.min(10, e.gamma / 3)));
+  });
+}
+
 // 1. 물건 고르기: 분야를 접었다 펼치는 목록. 처음엔 모두 접혀 있다.
 // 검색어가 있으면 결과가 있는 분야만 펼쳐 보여 준다.
 function renderCats() {
@@ -48,13 +107,17 @@ function renderCats() {
   const html = CATS.map(([cat, icon]) => {
     const list = ITEMS.filter((i) => i.cat === cat && (!q || i.name.includes(q)));
     if (q && !list.length) return '';
-    return `<details class="cat" data-cat="${cat}" ${q || state.open.has(cat) ? 'open' : ''}>
+    return `<details class="cat" data-cat="${cat}" ${q || state.openCat === cat ? 'open' : ''}>
       <summary><span class="cat-ic" aria-hidden="true">${icon}</span><span class="cat-name">${cat}</span><span class="cat-n" data-n="${cat}"></span></summary>
       <div class="grid">${list.map((i) => `<button aria-pressed="false" data-id="${i.id}"><span class="ic" aria-hidden="true">${i.icon}</span>${i.name}</button>`).join('')}</div>
     </details>`;
   }).join('');
   $('#cats').innerHTML = html || '<p class="muted small">찾는 물건이 없어요. 비슷한 물건을 골라 보세요.</p>';
+  $('#cats').classList.toggle('searching', !!q);
+  document.querySelectorAll('[data-fig]').forEach((b) => b.setAttribute('aria-expanded', b.dataset.fig === state.openCat));
+  document.querySelectorAll('[data-dot]').forEach((d) => d.classList.toggle('on', d.dataset.dot === state.openCat));
   syncPicked();
+  drawLines();
 }
 // 고른 상태만 바꿀 땐 목록을 다시 그리지 않는다(펼친 분야가 닫히지 않게)
 function syncPicked() {
@@ -63,6 +126,8 @@ function syncPicked() {
     const n = ITEMS.filter((i) => i.cat === cat && state.picked.has(i.id)).length;
     const el = document.querySelector(`[data-n="${cat}"]`);
     if (el) el.textContent = n ? `${n}개 선택` : '';
+    const chip = document.querySelector(`[data-n2="${cat}"]`);
+    if (chip) chip.textContent = n || '';
   });
   $('#pick-note').hidden = true;
   const c = $('#count'), txt = `${state.picked.size}개 선택`;
@@ -457,7 +522,7 @@ async function init() {
   MAT = Object.fromEntries(data.materials.map((m) => [m.id, m]));
   Q = data.questions; CERTS = data.certs; SOURCE = data.source; MAPNAMES = data.mapNames;
   $('#src').href = SOURCE.url; $('#src').textContent = SOURCE.name;
-  renderCats(); renderWelcome(); renderTodayMat(); show('s-intro', false);
+  buildFigure(); renderCats(); renderWelcome(); renderTodayMat(); show('s-intro', false);
   $('#start').onclick = () => show('s-pick');
   $('#today-btn').onclick = goToday;
   $('#book-btn').onclick = () => { renderHistory(); show('s-history'); };
@@ -470,11 +535,11 @@ async function init() {
     state.picked.has(id) ? state.picked.delete(id) : state.picked.add(id);
     syncPicked();
   };
-  // 사용자가 펼치고 닫은 분야를 기억(검색 중 자동으로 펼친 건 기억하지 않음)
+  // 목록 머리(summary)로 닫아도 인물 버튼 상태가 따라가게
   $('#cats').addEventListener('toggle', (e) => {
     if (state.query.trim()) return;
     const c = e.target.dataset.cat;
-    e.target.open ? state.open.add(c) : state.open.delete(c);
+    if (!e.target.open && state.openCat === c) { state.openCat = null; renderCats(); }
   }, true);
   $('#to-link').onclick = () => {
     const hasMat = ITEMS.some((i) => state.picked.has(i.id) && i.materials.length);

@@ -76,7 +76,15 @@
   <!-- 1. 물건 고르기 -->
   <section id="s-pick" data-step="1" hidden>
     <h1 tabindex="-1">오늘 당신은 무엇을 사용했나요?</h1>
-    <p class="lead">분야를 눌러 펼치고, 쓴 물건을 골라 주세요.</p>
+    <p class="lead">사람의 입·얼굴·옷·휴대폰·장바구니를 눌러 오늘 쓴 물건을 골라 주세요.</p>
+    <!-- 인물: 부위마다 분야가 선으로 이어진 버튼. 누르면 아래에 그 분야 물건이 펼쳐진다 -->
+    <div id="fig" class="fig">
+      <svg id="fig-lines" class="fig-lines" aria-hidden="true"></svg>
+      <div class="fig-body" id="fig-body">
+        <img src="assets/person.webp" alt="" width="680" height="1400">
+      </div>
+      <div class="fig-floor" aria-hidden="true"></div>
+    </div>
     <input id="search" type="search" placeholder="물건 검색 (예: 라면)" aria-label="물건 검색">
     <div id="cats" class="cats"></div>
     <p id="pick-note" class="pick-note" role="status" hidden>고른 물건은 원재료 기록에 없어요. 기록이 있는 물건(과자, 커피, 옷, 휴대폰 등)도 하나 이상 골라 주세요.</p>

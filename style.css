@@ -76,7 +76,41 @@ input[type=search], .nick input {
   width: 100%; padding: 12px 14px; border: var(--hair); border-radius: var(--r); font: inherit; background: var(--paper);
 }
 
-/* 1. 고르기: 분야를 세로로 나열하고, 누르면 그 분야 물건이 펼쳐진다 */
+/* 1. 고르기: 인물의 부위와 분야를 선으로 잇고, 누르면 그 분야 물건이 펼쳐진다 */
+.fig { position: relative; height: min(118vw, 500px); margin: 4px -16px 14px; overflow: hidden; perspective: 900px;
+  /* 그림 배경(위 #eadacd → 아래 #f1e3d5)과 같은 색이라 사진 가장자리가 드러나지 않는다 */
+  background: linear-gradient(#eadacd, #f1e3d5); }
+.fig-body { z-index: 1; position: absolute; top: 3%; bottom: 7%; left: 50%; aspect-ratio: 680 / 1400; translate: -50% 0;
+  transform-style: preserve-3d; transition: transform 300ms var(--ease-out); }
+.fig-body img { display: block; width: 100%; height: 100%;
+  /* 사진 가장자리를 배경에 녹여 사각형 테두리가 안 보이게 */
+  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, #000 72%, transparent 100%);
+          mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, #000 72%, transparent 100%); }
+.fig-floor { position: absolute; left: 50%; bottom: 5%; width: 34%; height: 18px; translate: -50% 0; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(70, 45, 30, .28), transparent); }
+.fig-lines { z-index: 2; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.fig-lines path { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: .55; transition: opacity 160ms ease, stroke-width 160ms ease; }
+.fig-lines path.on { opacity: 1; stroke-width: 2.5; }
+.dot { z-index: 2; position: absolute; width: 14px; height: 14px; translate: -50% -50%; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-shadow: 0 0 0 4px rgba(162, 25, 66, .18); }
+.dot.on { background: var(--accent); }
+.fig-chip { position: absolute; z-index: 3; translate: 0 -50%; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 10px;
+  background: #fff; color: var(--ink); border: 1.5px solid var(--accent); border-radius: 6px; font-size: .82rem; font-weight: 800; box-shadow: 0 4px 12px rgba(80, 40, 30, .14); }
+.fig-chip .n { min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: #fff; font-size: .68rem; line-height: 18px; text-align: center; }
+.fig-chip .n:empty { display: none; }
+.fig-chip[aria-expanded=true] { background: var(--accent); color: #fff; }
+.fig-chip[aria-expanded=true] .n { background: #fff; color: var(--accent); }
+.fig-chip.l { left: 12px; } .fig-chip.r { right: 12px; }
+/* 고른 분야만 아래에 펼쳐 보인다(검색 중엔 결과가 있는 분야 모두) */
+.cats:not(.searching) .cat:not([open]) { display: none; }
+.cats:not(.searching):not(:has(.cat[open])) { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .dot:not(.on) { animation: ping 2.2s ease-out infinite; }
+  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(162, 25, 66, .45); } 70%, 100% { box-shadow: 0 0 0 10px rgba(162, 25, 66, 0); } }
+  .fig-lines path { stroke-dasharray: 400; animation: draw 900ms var(--ease-out) 200ms backwards; }
+  @keyframes draw { from { stroke-dashoffset: 400; } }
+}
+
+/* 분야 목록 */
 .cats { margin-top: 14px; background: var(--paper); border: var(--hair); border-radius: var(--r); }
 .cat + .cat { border-top: var(--hair); }
 .cat summary { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 14px; cursor: pointer; list-style: none; font-weight: 700; }
