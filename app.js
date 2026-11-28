@@ -37,6 +37,8 @@ function countUp(el, to, fmt = (v) => v.toLocaleString(), ms = 1100) {
 const revealer = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => {
   if (e.isIntersecting) { e.target.classList.replace('wait', 'in'); revealer.unobserve(e.target); }
 }), { rootMargin: '0px 0px -40px 0px' }) : null;
+// 받침 있으면 '을', 없으면 '를'
+const josa = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? '을' : '를'; };
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // 1. 물건 고르기: 분야를 접었다 펼치는 목록. 처음엔 모두 접혀 있다.
@@ -269,6 +271,7 @@ function renderHistory() {
     <li><span class="h-date">${e.date.replace(/-/g, '.')}</span><span class="h-emo" aria-label="원재료 ${e.mats.length}개">${e.mats.map((id) => MAT[id]?.emoji || '').join('')}</span><span class="h-score">${e.score}</span>
       <span class="h-meta">${e.countries}개국 · 다짐 ${e.pledges.length}개${e.kept?.length ? ` · 지킨 다짐 ${e.kept.length}개` : ''}</span></li>`).join('')
     || '<li><span class="h-meta">아직 기록이 없어요.</span></li>';
+  renderDex();
 }
 
 // 첫 화면: 기록이 있으면 인사와 '오늘 기록하기 / 내 여권 보기'
@@ -310,6 +313,46 @@ function answerCheckin(kept) {
   k.done = state.ci.i >= state.ci.queue.length;
   saveKept(k);
   if (k.done) show('s-pick'); else showCheckin();
+}
+
+// 원재료 도감: 만난 원재료는 컬러 + 처음 만난 날짜, 못 만난 건 회색 실루엣과 '?'
+function renderDex() {
+  const h = loadHistory();
+  const first = {};
+  h.forEach((e) => e.mats.forEach((id) => { if (!first[id] || e.date < first[id]) first[id] = e.date; }));
+  const all = Object.values(MAT);
+  const met = all.filter((m) => first[m.id]).length;
+  $('#dex-count').textContent = `${all.length}가지 중 ${met}가지를 만났어요. 카드를 누르면 자세히 볼 수 있어요.`;
+  // 힌트: 아직 못 만난 원재료가 들어간 물건 하나
+  const unmet = all.filter((m) => !first[m.id]);
+  // 물건 이름이 원재료 이름과 같으면(커피→커피) 힌트가 되지 않으니 다른 이름의 물건을 먼저 고른다
+  const pairs = unmet.flatMap((m) => ITEMS.filter((i) => i.materials.includes(m.id)).map((i) => [m, i]));
+  const hintItem = pairs.find(([m, i]) => !m.name.startsWith(i.name)) || pairs[0];
+  $('#dex-hint').hidden = !hintItem;
+  if (hintItem) $('#dex-hint').textContent = `💡 '${hintItem[1].name}'${josa(hintItem[1].name)} 고르면 아직 못 만난 '${hintItem[0].name}' 도장을 받을 수 있어요.`;
+  $('#dex').innerHTML = all.map((m) => first[m.id]
+    ? `<button aria-expanded="false" data-dex="${m.id}"><span class="em" aria-hidden="true">${m.emoji}</span>${m.name}<span class="dt">${first[m.id].slice(5).replace('-', '.')} 첫 만남</span></button>`
+    : `<button class="no" aria-expanded="false" data-dex="${m.id}" aria-label="아직 못 만난 원재료: ${m.name}"><span class="em" aria-hidden="true">${m.emoji}</span>?<span class="dt">아직 못 만남</span></button>`).join('');
+  $('#dex-detail').hidden = true;
+}
+function showDex(id) {
+  const m = MAT[id], met = loadHistory().some((e) => e.mats.includes(id));
+  const open = $('#dex-detail').dataset.id === id && !$('#dex-detail').hidden;
+  document.querySelectorAll('#dex button').forEach((b) => b.setAttribute('aria-expanded', !open && b.dataset.dex === id));
+  if (open) { $('#dex-detail').hidden = true; return; }
+  const certs = m.certs.length
+    ? `<ul>${m.certs.map((c) => `<li><a href="${CERTS[c].url}" target="_blank" rel="noopener">${CERTS[c].name}</a>: ${CERTS[c].text}</li>`).join('')}</ul>`
+    : '<p class="small muted">이 원재료는 아직 소비자가 확인할 인증마크가 드물어요.</p>';
+  $('#dex-detail').dataset.id = id;
+  $('#dex-detail').innerHTML = `
+    <h3>${m.emoji} ${m.name}${met ? '' : ' <span class="small muted">· 아직 못 만났어요</span>'}</h3>
+    ${m.story ? `<p>${m.story}</p>` : ''}
+    <div class="risk"><span class="risk-ic" aria-hidden="true">🚨</span><div><b>위험이 보고된 국가</b><span>${m.risk}</span></div></div>
+    <p><b>확인할 수 있는 인증마크</b></p>${certs}
+    <p class="act">실천: ${m.action}</p>
+    <a class="small" href="${SOURCE.url}" target="_blank" rel="noopener">출처: 미국 노동부 ILAB</a>`;
+  $('#dex-detail').hidden = false;
+  if (!calm()) $('#dex-detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 // 4. 결과 여권
@@ -472,6 +515,7 @@ async function init() {
   $('#to-history').onclick = () => { renderHistory(); show('s-history'); };
   $('#h-home').onclick = () => { renderWelcome(); show('s-intro'); };
   $('#h-today').onclick = goToday;
+  $('#dex').onclick = (e) => { const id = e.target.closest('button')?.dataset.dex; if (id) showDex(id); };
   $('#h-clear').onclick = () => {
     if (!confirm('이 기기에 저장된 여권 기록을 모두 지울까요? 되돌릴 수 없어요.')) return;
     try { localStorage.removeItem(HIST_KEY); } catch {}
