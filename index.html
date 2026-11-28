@@ -39,13 +39,22 @@
 
   <!-- 3. 습관 스펙트럼 + 다짐 -->
   <section id="s-check" data-step="3" hidden>
-    <h1 tabindex="-1">나는 어느 쪽에 가까울까요?</h1>
-    <p class="lead">슬라이더를 내 습관에 맞게 옮겨 주세요.</p>
-    <div id="sliders" class="stack"></div>
+    <h1 tabindex="-1">나의 생활 습관은?</h1>
+    <p class="lead">가장 가까운 답을 골라 주세요.</p>
+    <div id="qs" class="stack"></div>
     <h2 class="gap">오늘의 다짐</h2>
     <p class="lead" id="pledge-lead"></p>
     <div id="chips" class="chips"></div>
     <div id="cert-hint" class="stack"></div>
+    <h2 class="gap">여권 정보</h2>
+    <div class="photo-pick">
+      <div id="photo-preview" class="photo-preview" role="img" aria-label="여권 사진 미리보기"></div>
+      <div>
+        <label class="file-btn">사진 올리기<input id="photo" type="file" accept="image/*"></label>
+        <button id="photo-clear" class="text" type="button" hidden>기본 사진으로</button>
+        <p class="small muted">올리지 않으면 굿네이버스 마스코트가 들어가요. 사진은 이 기기에서만 쓰이고 어디에도 전송되지 않아요.</p>
+      </div>
+    </div>
     <label class="nick">여권에 쓸 이름
       <input id="nick" maxlength="10" placeholder="여행자">
     </label>

@@ -1,11 +1,11 @@
 const $ = (s) => document.querySelector(s);
 const CATS = ['전체', '먹거리', '옷', '화장품', '전자기기', '생활용품'];
 const TYPES = { 먹거리: ['달콤한 연결형', '🍫'], 옷: ['포근한 연결형', '👕'], 화장품: ['반짝이는 연결형', '✨'], 전자기기: ['충전된 연결형', '🔋'], 생활용품: ['부지런한 연결형', '🧤'] };
-// 도장 자리 (left %, top %, 회전 deg)
-const STAMP_SPOTS = [[6, 6, -12], [30, 0, 8], [54, 8, -4], [78, 2, 12], [17, 38, 6], [42, 34, -10], [66, 40, 4], [4, 72, 10], [30, 70, -6], [55, 74, 14], [80, 68, -8]];
+const MASCOT = 'assets/mascot.png'; // 사진을 올리지 않으면 굿네이버스 마스코트
+const STAMP_MAX = 16; // 도장 칸은 8칸씩 최대 2줄
 
 let ITEMS, MAT, Q, CERTS, SOURCE, MAPNAMES, WORLD;
-const state = { picked: new Set(), cat: '전체', query: '', mats: [], qids: [], vals: {}, pledges: new Set() };
+const state = { picked: new Set(), cat: '전체', query: '', mats: [], qids: [], vals: {}, pledges: new Set(), photo: null };
 
 function show(id, focus = true) {
   document.querySelectorAll('main > section').forEach((s) => (s.hidden = s.id !== id));
@@ -18,8 +18,9 @@ function show(id, focus = true) {
   // 화면이 바뀌면 새 제목으로 초점을 옮겨, 스크린리더 사용자도 어디로 왔는지 알 수 있게 한다
   if (focus) $(`#${id} h1`).focus({ preventScroll: true });
 }
-// 슬라이더 위치를 소리로도 알 수 있게 (예: "고장 날 때까지 써요 쪽")
-const valueText = (q, v) => (v === 50 ? '중간' : `${v < 50 ? q.low : q.high} 쪽${v === 0 || v === 100 ? ' 끝' : ''}`);
+// 숫자 문항(슬라이더): 값 → 표시 글자, 점수(0~100)
+const rangeLabel = (r, v) => (v >= r.max ? r.maxLabel : `${v}${r.unit}`);
+const rangeScore = (r, v) => Math.round(((v - r.min) / (r.max - r.min)) * 100);
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // 1. 물건 고르기
@@ -80,21 +81,35 @@ async function drawMap(countries) {
   $('#map').hidden = false;
 }
 
-// 3. 습관 스펙트럼(원재료별 질문 묶음 최대 5개 + 공통 2개) + 다짐
+// 3. 습관 체크(원재료별 질문 묶음 최대 5개 + 공통 2개) + 다짐
+// 숫자로 답하는 문항은 슬라이더, 나머지는 오지선다(보기는 좋은 습관부터, 100/75/50/25/0점)
 function buildCheck() {
   state.qids = [...new Set(state.mats.map((m) => m.q))].slice(0, 5).concat(['common1', 'common2']);
-  state.vals = Object.fromEntries(state.qids.map((id) => [id, 50]));
+  state.vals = {};
   state.pledges.clear();
-  $('#sliders').innerHTML = state.qids.map((id) => `
-    <div class="q"><b>${Q[id].text}</b>
-      <input type="range" min="0" max="100" step="25" value="50" data-q="${id}" aria-label="${Q[id].text}" aria-valuetext="중간">
-      <div class="ends"><span>${Q[id].low}</span><span>${Q[id].high}</span></div>
-    </div>`).join('');
+  $('#qs').innerHTML = state.qids.map((id, n) => {
+    const q = Q[id];
+    if (q.range) {
+      const r = q.range, mid = Math.round((r.min + r.max) / 2);
+      state.vals[id] = rangeScore(r, mid);
+      return `<div class="q"><b>${n + 1}. ${q.text}</b>
+        <output class="q-val" id="out-${id}">${rangeLabel(r, mid)}</output>
+        <input type="range" min="${r.min}" max="${r.max}" step="1" value="${mid}" data-q="${id}" aria-label="${q.text}" aria-valuetext="${rangeLabel(r, mid)}">
+        <div class="ends"><span>${rangeLabel(r, r.min)}</span><span>${r.maxLabel}</span></div>
+      </div>`;
+    }
+    return `<fieldset class="q"><legend>${n + 1}. ${q.text}</legend>
+      <div class="opts">${q.options.map((o, k) => `<label><input type="radio" name="${id}" value="${100 - k * 25}"><span>${o}</span></label>`).join('')}</div>
+    </fieldset>`;
+  }).join('');
   renderPledges();
 }
 
+const allAnswered = () => state.qids.every((id) => id in state.vals);
+
 function result() {
-  const v = state.qids.map((id) => [id, state.vals[id]]);
+  const v = state.qids.filter((id) => id in state.vals).map((id) => [id, state.vals[id]]);
+  if (!v.length) return { avg: 1, best: null, worst: null, allTop: false };
   const avg = Math.max(1, Math.round(v.reduce((s, [, x]) => s + x, 0) / v.length));
   // 동점이면 잘한 점은 앞 문항, 보완할 점은 뒤 문항에서 골라 같은 문항이 겹치지 않게 한다
   const best = v.reduce((a, b) => (b[1] > a[1] ? b : a));
@@ -106,7 +121,9 @@ function result() {
 function renderPledges() {
   const { worst, allTop } = result();
   const ordered = [...state.mats].sort((a, b) => (b.q === worst) - (a.q === worst));
-  $('#pledge-lead').textContent = allTop ? '이미 좋은 습관이에요. 이어갈 실천을 하나 이상 골라 주세요.' : `보완하면 좋은 점: ${Q[worst].bad}. 하나 이상 골라 주세요.`;
+  $('#pledge-lead').textContent = !worst ? '위 질문에 답하면 나에게 맞는 실천을 추천해 드려요.'
+    : allTop ? '이미 좋은 습관이에요. 이어갈 실천을 하나 이상 골라 주세요.'
+    : `보완하면 좋은 점: ${Q[worst].bad}. 하나 이상 골라 주세요.`;
   $('#chips').innerHTML = ordered.map((m) =>
     `<button class="${m.q === worst ? 'rec' : ''}" aria-pressed="${state.pledges.has(m.id)}" data-m="${m.id}">${m.emoji} ${m.action}</button>`).join('');
   const chosen = state.mats.filter((m) => state.pledges.has(m.id));
@@ -114,56 +131,72 @@ function renderPledges() {
   $('#cert-hint').innerHTML = certs.map((c) =>
     `<div class="cert">🔎 <b>${CERTS[c].name}</b> 마크를 포장에서 찾아보세요. ${CERTS[c].text}. <a href="${CERTS[c].url}" target="_blank" rel="noopener">기관 사이트</a></div>`).join('')
     + (chosen.some((m) => !m.certs.length) ? '<div class="cert">일부 원재료는 아직 소비자가 확인할 마크가 드물어요. 오래 쓰기와 기업에 물어보기가 좋은 방법이에요.</div>' : '');
-  $('#to-passport').disabled = state.pledges.size === 0;
+  $('#to-passport').disabled = state.pledges.size === 0 || !allAnswered();
 }
 
 // 4. 결과 여권
 function buildPassport() {
   const { avg, best, worst, allTop } = result();
-  const grade = avg >= 85 ? ['gold', 'GOLD · 골드 여권'] : avg >= 60 ? ['silver', 'SILVER · 실버 여권'] : avg >= 30 ? ['bronze', 'BRONZE · 브론즈 여권'] : ['first', 'FIRST · 첫 여권'];
+  const grade = avg >= 85 ? ['GOLD', '골드'] : avg >= 60 ? ['SILVER', '실버'] : avg >= 30 ? ['BRONZE', '브론즈'] : ['FIRST', '첫 여권'];
   const cats = ITEMS.filter((i) => state.picked.has(i.id)).map((i) => i.cat);
   const top = [...cats].sort((a, b) => cats.filter((c) => c === b).length - cats.filter((c) => c === a).length)[0];
-  const [type, icon] = TYPES[top];
-  const nick = $('#nick').value.trim() || '여행자';
+  const [type] = TYPES[top];
+  const nick = esc($('#nick').value.trim() || '여행자');
   const d = new Date();
   const pad = (n, w = 2) => String(n).padStart(w, '0');
-  const ymd = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+  const date = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
   const pledges = state.mats.filter((m) => state.pledges.has(m.id)).map((m) => m.action);
-  const stamps = state.mats.slice(0, STAMP_SPOTS.length).map((m, i) => {
-    const [l, t, r] = STAMP_SPOTS[i];
-    return `<span class="pp-stamp" style="left:${l}%;top:${t}%;transform:rotate(${r}deg)">${m.emoji}</span>`;
-  }).join('');
+  // 도장: 8칸 격자. 남는 칸은 빈 칸으로 채워 줄을 맞추고, 넘치면 마지막 칸에 +N
+  const shown = state.mats.length > STAMP_MAX ? state.mats.slice(0, STAMP_MAX - 1) : state.mats;
+  const cells = shown.map((m) => `<span class="st" title="${m.name}">${m.emoji}</span>`);
+  if (state.mats.length > STAMP_MAX) cells.push(`<span class="st more">+${state.mats.length - shown.length}</span>`);
+  while (cells.length % 8) cells.push('<span class="st empty"></span>');
+  const field = (label, value, cls = '') => `<div class="fd ${cls}"><i>${label}</i><b>${value}</b></div>`;
 
   $('#card').innerHTML = `
-    <div class="pp ${grade[0]}">
-      <div class="pp-pass">
-        <div class="pp-top"><span>BOARDING PASS</span><span>MY DAY PASSPORT</span></div>
-        <div class="pp-route">
-          <div><small>FROM</small><b>ROOM</b><span>내 방</span></div>
-          <div class="pp-plane" aria-hidden="true">✈</div>
-          <div><small>TO</small><b>${pad(state.countries, 3)}</b><span>개국</span></div>
+    <div class="pp">
+      <div class="tk">
+        <div class="tk-main">
+          <div class="tk-head"><span>✈ BOARDING PASS</span><span>MY DAY</span></div>
+          <div class="tk-row">
+            <div><small>Passenger</small>${nick}</div>
+            <div><small>Flight</small>SDG 12.8</div>
+            <div><small>Class</small>${grade[0]}</div>
+          </div>
+          <div class="tk-route">
+            <div><small>From</small><b>ROOM</b></div>
+            <div class="tk-line" aria-hidden="true"><span></span>✈</div>
+            <div><small>To</small><b>${pad(state.countries, 3)}</b></div>
+          </div>
         </div>
-        <div class="pp-meta">
-          <div><small>FLIGHT</small>SDG12.8</div>
-          <div><small>GATE</small>8.7</div>
-          <div><small>DATE</small>${pad(d.getMonth() + 1)}.${pad(d.getDate())}</div>
+        <div class="tk-stub" aria-hidden="true">
+          <div class="tk-head">PASS</div>
+          <div class="tk-mini"><small>Date</small>${date.slice(5)}</div>
+          <div class="tk-mini"><small>Gate</small>8.7</div>
+          <div class="tk-bar"></div>
         </div>
       </div>
-      <div class="pp-body">
-        <div class="pp-who">
-          <div class="pp-photo" aria-hidden="true">${icon}</div>
-          <div><small>NAME</small><div class="pp-name">${esc(nick)}</div><div class="pp-type">${type}</div></div>
-          <div class="pp-score"><small>연결 지수</small><b>${avg}</b><span class="pp-grade">${grade[1]}</span></div>
+      <div class="pp-fold" aria-hidden="true"></div>
+      <div class="pp-title"><span aria-hidden="true">〰〰</span>PASSPORT<span aria-hidden="true">〰〰</span></div>
+      <div class="pp-id">
+        <div class="pp-left">
+          <div class="pp-photo" role="img" aria-label="여권 사진" style="background-image:url('${state.photo || MASCOT}');${state.photo ? '' : 'background-size:contain'}"></div>
+          <div class="pp-name"><i>Name</i><b>${nick}</b></div>
         </div>
-        <ul class="pp-notes">
-          <li><i>잘한 점</i><span>${Q[best].good}</span></li>
-          <li><i>보완할 점</i><span>${allTop ? '지금 습관을 주변에 나눠 주세요' : Q[worst].bad}</span></li>
-          <li><i>내 다짐</i><span><b>${pledges.join(' · ')}</b></span></li>
-        </ul>
-        <div class="pp-stamps" aria-hidden="true">${stamps}</div>
+        <div class="pp-fields">
+          ${field('유형', type, 'full')}
+          ${field('연결 지수', `${avg}<small>/100</small>`)}
+          ${field('등급', grade[1])}
+          ${field('연결 국가', `${state.countries}개국`)}
+          ${field('발급일', date.slice(2))}
+        </div>
       </div>
-      <div class="pp-tear"></div>
-      <div class="pp-mrz" aria-hidden="true">P&lt;MYDAY&lt;&lt;SDG12&lt;8&lt;&lt;SDG8&lt;7&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>${pad(avg, 3)}&lt;${pad(state.countries, 3)}&lt;${ymd}&lt;&lt;${pad(state.mats.length)}&lt;MATERIALS&lt;&lt;&lt;&lt;&lt;&lt;</div>
+      <div class="pp-notes">
+        ${field('잘한 점', Q[best].good)}
+        ${field('보완할 점', allTop ? '지금 습관을 주변에 나눠 주세요' : Q[worst].bad)}
+        ${field('내 다짐', pledges.join(' · '), 'full pledge')}
+      </div>
+      <div class="pp-stamps" aria-label="원재료 도장 ${state.mats.length}개">${cells.join('')}</div>
     </div>`;
   show('s-passport');
 }
@@ -185,12 +218,32 @@ async function init() {
   };
   $('#to-link').onclick = buildLink;
   document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => show(b.dataset.go)));
-  $('#sliders').oninput = (e) => {
-    const id = e.target.dataset.q;
-    state.vals[id] = +e.target.value;
-    e.target.setAttribute('aria-valuetext', valueText(Q[id], state.vals[id]));
+  $('#qs').oninput = $('#qs').onchange = (e) => {
+    const t = e.target;
+    if (t.type === 'radio') state.vals[t.name] = +t.value;
+    else if (t.type === 'range') {
+      const r = Q[t.dataset.q].range, label = rangeLabel(r, +t.value);
+      state.vals[t.dataset.q] = rangeScore(r, +t.value);
+      $(`#out-${t.dataset.q}`).textContent = label;
+      t.setAttribute('aria-valuetext', label);
+    }
     renderPledges();
   };
+  // 여권 사진: 고른 파일을 브라우저 안에서만 읽어 쓴다(어디에도 올리지 않음)
+  const setPhoto = (src) => {
+    state.photo = src;
+    $('#photo-preview').style.backgroundImage = `url('${src || MASCOT}')`;
+    $('#photo-preview').classList.toggle('mascot', !src);
+    $('#photo-clear').hidden = !src;
+  };
+  $('#photo').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => setPhoto(rd.result);
+    rd.readAsDataURL(f);
+  };
+  $('#photo-clear').onclick = () => { $('#photo').value = ''; setPhoto(null); };
+  setPhoto(null);
   $('#chips').onclick = (e) => {
     const id = e.target.closest('button')?.dataset.m; if (!id) return;
     state.pledges.has(id) ? state.pledges.delete(id) : state.pledges.add(id);
@@ -199,7 +252,7 @@ async function init() {
   $('#to-passport').onclick = buildPassport;
   $('#save').onclick = async () => {
     // html2canvas는 둥근 모서리의 그림자를 안쪽 띠로 잘못 그려서, 저장할 때만 그림자를 뺀다
-    const canvas = await html2canvas($('.pp'), { scale: 3, backgroundColor: null, onclone: (d) => (d.querySelector('.pp').style.boxShadow = 'none') });
+    const canvas = await html2canvas($('.pp'), { scale: 3, backgroundColor: null, onclone: (d) => d.querySelectorAll('.pp, .pp *').forEach((el) => (el.style.boxShadow = 'none')) });
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png'); a.download = '내-하루-여권.png'; a.click();
   };
