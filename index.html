@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>내 하루 여권</title>
+  <meta name="description" content="오늘 쓴 물건의 원재료가 어느 나라와 연결돼 있는지 알아보고, 실천 하나를 다짐하는 서비스">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <!-- 1. 물건 고르기 -->
+  <section id="s-pick">
+    <h1>내 하루 여권</h1>
+    <p class="lead">오늘 쓴 물건을 골라 보세요. 그 안의 원재료가 어느 나라와 연결돼 있는지 알려 드릴게요.</p>
+    <input id="search" type="search" placeholder="물건 검색 (예: 라면)" aria-label="물건 검색">
+    <div id="tabs" class="tabs" role="tablist"></div>
+    <div id="grid" class="grid"></div>
+    <div class="bar">
+      <span id="count">0개 선택</span>
+      <button id="to-gather" disabled>다음</button>
+    </div>
+  </section>
+
+  <!-- 2. 원재료로 모이기 + 세계 연결 -->
+  <section id="s-gather" hidden>
+    <h2 id="gather-title"></h2>
+    <div id="gather-list"></div>
+    <div class="world">
+      <h3 id="world-title"></h3>
+      <p id="world-list" class="small"></p>
+      <p class="small muted">'주요 생산국'이 아니라 원재료의 노동 위험이 보고된 국가예요.</p>
+    </div>
+    <button class="next" data-go="s-story">이야기 보기</button>
+  </section>
+
+  <!-- 3. 이야기 카드 -->
+  <section id="s-story" hidden>
+    <h2>원재료 이야기</h2>
+    <div id="story-list"></div>
+    <p class="small muted">여기 있는 건 일부예요. 주변 물건 대부분이 이렇게 세계와 연결돼 있어요.</p>
+    <button class="next" data-go="s-quiz">내 습관 체크하기</button>
+  </section>
+
+  <!-- 4. 생활 습관 체크 -->
+  <section id="s-quiz" hidden>
+    <h2>생활 습관 체크</h2>
+    <form id="quiz"></form>
+    <button id="to-pledge" disabled>결과 보기</button>
+  </section>
+
+  <!-- 5. 실천 다짐 -->
+  <section id="s-pledge" hidden>
+    <h2>실천 다짐</h2>
+    <p class="lead" id="pledge-lead"></p>
+    <div id="pledge-list"></div>
+    <label class="nick">여권에 쓸 닉네임
+      <input id="nick" maxlength="12" placeholder="여행자">
+    </label>
+    <button id="to-passport" disabled>여권 발급받기</button>
+  </section>
+
+  <!-- 6. 결과 여권 -->
+  <section id="s-passport" hidden>
+    <div id="card" class="card"></div>
+    <div class="row">
+      <button id="save">이미지 저장</button>
+      <button id="copy" class="ghost">링크 복사</button>
+    </div>
+    <button id="restart" class="ghost">처음부터 다시</button>
+  </section>
+</main>
+<footer class="small muted">
+  출처: <a id="src" target="_blank" rel="noopener"></a>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
