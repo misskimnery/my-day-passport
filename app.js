@@ -501,11 +501,30 @@ async function init() {
     renderPledges();
   };
   $('#to-passport').onclick = buildPassport;
+  // 파일 공유가 되는 기기(대부분의 휴대폰)면 공유 시트로, 아니면 내려받기
+  const canShareFiles = (() => { try { return !!navigator.canShare?.({ files: [new File([''], 'x.png', { type: 'image/png' })] }); } catch { return false; } })();
+  if (canShareFiles) $('#save').textContent = '이미지 공유·저장';
   $('#save').onclick = async () => {
-    // html2canvas는 둥근 모서리의 그림자를 안쪽 띠로 잘못 그려서, 저장할 때만 그림자를 뺀다
-    const canvas = await html2canvas($('.pp'), { scale: 3, backgroundColor: null, onclone: (d) => d.querySelectorAll('.pp, .pp *').forEach((el) => (el.style.boxShadow = 'none')) });
-    const a = document.createElement('a');
-    a.href = canvas.toDataURL('image/png'); a.download = '내-하루-여권.png'; a.click();
+    const btn = $('#save'), label = btn.textContent;
+    btn.disabled = true; btn.textContent = '만드는 중…';
+    try {
+      // html2canvas는 둥근 모서리의 그림자를 안쪽 띠로 잘못 그려서, 저장할 때만 그림자를 뺀다
+      const canvas = await html2canvas($('.pp'), { scale: 3, backgroundColor: null, onclone: (d) => d.querySelectorAll('.pp, .pp *').forEach((el) => (el.style.boxShadow = 'none')) });
+      const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+      const file = new File([blob], `내-하루-여권-${ymd()}.png`, { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: '내 하루 여권' }); }
+        catch (e) { if (e.name !== 'AbortError') throw e; } // 사용자가 공유 창을 닫은 건 오류가 아님
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+    } catch {
+      alert('이미지를 만들지 못했어요. 화면을 길게 눌러 캡처해 주세요.');
+    } finally {
+      btn.disabled = false; btn.textContent = label;
+    }
   };
   $('#copy').onclick = async () => {
     const url = location.origin + location.pathname;
